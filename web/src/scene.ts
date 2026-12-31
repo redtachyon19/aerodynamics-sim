@@ -4,6 +4,7 @@ import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment
 import { CP_SCALE, TAG, runWeights, type Car } from "./data";
 import type { Track } from "./model/corner";
 import { SIGMA0, SPREAD } from "./model/wake";
+import { BG, CP_STOPS, GHOST, INK, LIVERY, PURPLE, RED, glsl } from "./palette";
 
 export type View = "front" | "side" | "rear" | "under" | "top" | "chase" | "wide" | "pair" | "duo" | "bend" | "frontWing" | "rearWing" | "floor";
 /** A force to draw, in newtons. The arrow's tip sits at `at` (car frame, metres), or its tail does if `from` is set. */
@@ -18,13 +19,9 @@ export interface Frame {
 
 const MAT: Record<string, { color: string; rough: number; metal: number }> = {
   carbon: { color: "#1c1e22", rough: 0.55, metal: 0.25 }, black: { color: "#08090a", rough: 0.7, metal: 0 },
-  tyre: { color: "#151516", rough: 0.92, metal: 0 }, rim: { color: "#4a4e55", rough: 0.35, metal: 0.8 }, band: { color: "#f2c200", rough: 0.6, metal: 0 },
+  tyre: { color: "#151516", rough: 0.92, metal: 0 }, rim: { color: "#4a4e55", rough: 0.35, metal: 0.8 }, band: { color: LIVERY.band, rough: 0.6, metal: 0 },
 };
 
-/** Pressure colours: suction blue, ambient neutral, pressure red. Shared by shader, legend and road map. */
-/** The page background (--bg in style.css). The scene fades into it, so the two must match. */
-export const PAGE = "#eceef0";
-export const CP_STOPS: [number, string][] = [[-2, "#0b3fd1"], [-1, "#2f8cf0"], [-0.4, "#9fd0f5"], [0, "#e9e7e2"], [0.4, "#f3a27a"], [1, "#d4301f"]];
 const stops = CP_STOPS.map(([v, c]) => ({ v, c: new THREE.Color(c) }));
 const cpGLSL = `vec3 cpColor(float c){ vec3 r=vec3(${stops[0].c.toArray().map((x) => x.toFixed(4))});
 ${stops.slice(1).map((s, i) => `r=mix(r,vec3(${s.c.toArray().map((x) => x.toFixed(4))}),clamp((c-(${stops[i].v.toFixed(2)}))/${(s.v - stops[i].v).toFixed(2)},0.,1.));`).join("\n")} return r; }`;
@@ -97,17 +94,15 @@ export class Scene {
 
     this.flowMat = new THREE.ShaderMaterial({
       transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.NormalBlending,
-      uniforms: { time: { value: 0 }, res: { value: new THREE.Vector2(1, 1) }, width: { value: 2.2 }, fade: { value: 0.6 }, ink: { value: 1 } },
+      uniforms: { time: { value: 0 }, res: { value: new THREE.Vector2(1, 1) }, width: { value: 2.2 }, fade: { value: 0.6 } },
       vertexShader: `attribute vec3 nxt; attribute vec3 dat; uniform vec2 res; uniform float width; varying vec3 v; varying float e;
         void main(){ vec4 a=projectionMatrix*modelViewMatrix*vec4(position,1.), b=projectionMatrix*modelViewMatrix*vec4(nxt,1.);
           vec2 d=(b.xy/b.w-a.xy/a.w)*res; d=length(d)>1e-5?normalize(d):vec2(1.,0.);
           a.xy+=vec2(-d.y,d.x)/res*width*dat.x*a.w; gl_Position=a; v=vec3(dat.y,dat.z,0.); e=dat.x; }`,
       // dat = (side, travel time along the line, local speed / U)
-      fragmentShader: `varying vec3 v; varying float e; uniform float time, fade, ink;
+      fragmentShader: `varying vec3 v; varying float e; uniform float time, fade;
         void main(){ float p=fract(v.x*.55-time); float dash=smoothstep(.45,1.,p)*(1.-smoothstep(.97,1.,p));
-          vec3 slow=vec3(.98,.55,.22), mid=vec3(.80,.90,.97), fast=vec3(.20,.62,1.);
-          vec3 c=v.y<1.?mix(slow,mid,smoothstep(.25,1.,v.y)):mix(mid,fast,smoothstep(1.,1.55,v.y));
-          vec3 k=v.y<1.?mix(vec3(.82,.36,.08),vec3(.52,.58,.64),smoothstep(.25,1.,v.y)):mix(vec3(.52,.58,.64),vec3(.05,.36,.76),smoothstep(1.,1.45,v.y)); c=mix(c,k,ink); float soft=1.-abs(e)*.6; gl_FragColor=vec4(c,(.10+.85*dash)*soft*fade); }`,
+          vec3 still=${glsl("#858b92")}, c=v.y<1.?mix(${glsl(RED)},still,smoothstep(.25,1.,v.y)):mix(still,${glsl(PURPLE)},smoothstep(1.,1.45,v.y)); float soft=1.-abs(e)*.6; gl_FragColor=vec4(c,(.10+.85*dash)*soft*fade); }`,
     });
 
     // the wake: puffs of slowed air drifting back from the car in front, spread and faded by the same formulas the sums use
@@ -118,7 +113,7 @@ export class Scene {
         void main(){ float x=fract(seed.z+time*(.85+.3*seed.w))*70.; float s=pow(${(SIGMA0 ** 3).toFixed(4)}+${SPREAD.toFixed(3)}*cdA*x,1./3.); float d=1.-sqrt(max(0.,1.-cdA/(3.14159*s*s)));
           float sw=x*.35+seed.w*6.28; vec3 p=vec3(x,(seed.x+.12*sin(sw))*s,abs(seed.y+.12*cos(sw))*s+.04);
           a=d*exp(-.35*(seed.x*seed.x+seed.y*seed.y))*smoothstep(0.,1.5,x)*(1.-smoothstep(55.,70.,x)); vec4 q=modelViewMatrix*vec4(p,1.); gl_Position=projectionMatrix*q; gl_PointSize=clamp(px*.26/-q.z,1.5,60.); }`,
-      fragmentShader: `varying float a; void main(){ float r=length(gl_PointCoord-.5); if(r>.5) discard; gl_FragColor=vec4(.78,.36,.06,min(.9,a*7.)*(1.-r*2.)); }`,
+      fragmentShader: `varying float a; void main(){ float r=length(gl_PointCoord-.5); if(r>.5) discard; gl_FragColor=vec4(${glsl(RED)},min(.9,a*7.)*(1.-r*2.)); }`,
     });
     const N = 7000, seed = new Float32Array(N * 4), gauss = () => Math.sqrt(-2 * Math.log(1 - Math.random())) * Math.cos(2 * Math.PI * Math.random());
     for (let i = 0; i < N; i++) seed.set([gauss(), gauss(), Math.random(), Math.random()], i * 4);
@@ -145,7 +140,7 @@ export class Scene {
   /** Position of the other car, if it is shown. */
   other(): [number, number] | null { const t = this.twin?.root; return t?.visible ? [t.position.x, t.position.y] : null; }
   private paintSky() {
-    const c = new THREE.Color(PAGE);                                      // plain paper: whatever is far away fades into the page
+    const c = new THREE.Color(BG);                                        // plain paper: whatever is far away fades into the page
     this.scene.background = c; this.scene.fog = this.trackGroup.children.length > 0 ? new THREE.Fog(c, 30, 260) : new THREE.Fog(c, 11, 21);
   }
 
@@ -154,7 +149,7 @@ export class Scene {
     for (const m of [...this.trackGroup.children] as THREE.Mesh[]) { m.geometry.dispose(); (m.material as THREE.Material).dispose(); this.trackGroup.remove(m); }
     this.road.visible = !t;
     if (t) {
-      const n = t.x.length, w = 6.5, C = (h: string) => new THREE.Color(h), ink = C("#111111"), light = C("#9aa0a6"), red = C("#b3261e");
+      const n = t.x.length, w = 6.5, C = (h: string) => new THREE.Color(h), ink = C(INK), light = C("#9aa0a6"), red = C(RED);
       const near = (i: number) => { let k = 0; for (let j = -8; j <= 8; j += 2) k = Math.max(k, Math.abs(t.k[closed ? (i + j + n) % n : Math.min(n - 1, Math.max(0, i + j))])); return k; };
       const strip = (a: number, b: number, order: number, color: (i: number) => THREE.Color, on: (i: number) => boolean = () => true) => {
         const pos: number[] = [], col: number[] = [], idx: number[] = [], m = closed ? n : n - 1;
@@ -176,7 +171,7 @@ export class Scene {
       };
       // nothing but lines: the two edges, red kerbs where it bends, marks to show speed, and the path of the car
       for (const s of [-1, 1]) { strip(s * (w - 0.09), s * (w + 0.09), -3, () => ink); strip(s * (w + 0.15), s * (w + 0.85), -3, () => red, (i) => i % 2 === 0 && near(i) > 1 / 260); strip(s * (w + 0.3), s * (w + 0.5), -3, () => light, (i) => i % Math.max(2, Math.round(20 / t.ds)) === 0 && near(i) <= 1 / 260); }
-      const lo = Math.min(...(speed ?? [0])), hi = Math.max(...(speed ?? [1])), a = C("#1450a3"), b = C("#e08a1e");
+      const lo = Math.min(...(speed ?? [0])), hi = Math.max(...(speed ?? [1])), a = C(RED), b = C(PURPLE);
       strip(-0.07, 0.07, -2, (i) => (speed ? a.clone().lerp(b, (speed[i] - lo) / Math.max(hi - lo, 1)) : light), (i) => !!speed || i % 2 === 0);
     }
     this.paintSky();
@@ -191,7 +186,7 @@ export class Scene {
     if (!twin) this.cpAttr = cp;
     const mats = new Map<string, THREE.Material>(), hubs = new Map<string, THREE.Group>();
     for (const g of info.groups) {
-      if (!mats.has(g.material)) mats.set(g.material, twin ? this.twinMaterial(g.material, twin) : this.material(g.material, info.paint, info.accent));
+      if (!mats.has(g.material)) mats.set(g.material, twin ? this.twinMaterial(g.material, twin) : this.material(g.material));
       const geo = new THREE.BufferGeometry();
       geo.setAttribute("position", pos); geo.setAttribute("normal", master.getAttribute("normal"));
       if (!twin) geo.setAttribute("cp", cp);
@@ -216,9 +211,9 @@ export class Scene {
     return rig;
   }
   private twinMaterial(name: string, kind: "ghost" | "solid") {
-    if (kind === "ghost") return new THREE.MeshStandardMaterial({ color: "#6f9bd6", roughness: 0.6, transparent: true, opacity: 0.38, depthWrite: true });
+    if (kind === "ghost") return new THREE.MeshStandardMaterial({ color: GHOST, roughness: 0.6, transparent: true, opacity: 0.38, depthWrite: true });
     const d = MAT[name];
-    return new THREE.MeshPhysicalMaterial({ color: d?.color ?? (name === "accent" ? "#c9ced6" : "#4d6c99"), roughness: d?.rough ?? 0.35, metalness: d?.metal ?? 0.15, clearcoat: d ? 0 : 0.7, side: THREE.DoubleSide });
+    return new THREE.MeshPhysicalMaterial({ color: d?.color ?? (name === "accent" ? LIVERY.rivalAccent : LIVERY.rival), roughness: d?.rough ?? 0.35, metalness: d?.metal ?? 0.15, clearcoat: d ? 0 : 0.7, side: THREE.DoubleSide });
   }
   private drop(rig: Rig | null) { if (rig) { this.world.remove(rig.root); rig.root.traverse((o) => { if (o instanceof THREE.Mesh) { o.geometry.dispose(); (o.material as THREE.Material).dispose(); } }); } }
 
@@ -248,8 +243,8 @@ export class Scene {
     }
   }
 
-  private material(name: string, paint: string, accent: string) {
-    const d = MAT[name] ?? { color: name === "accent" ? accent : paint, rough: 0.32, metal: 0.15 };
+  private material(name: string) {
+    const d = MAT[name] ?? { color: name === "accent" ? LIVERY.accent : LIVERY.paint, rough: 0.32, metal: 0.15 };
     const m = new THREE.MeshPhysicalMaterial({ color: d.color, roughness: d.rough, metalness: d.metal, clearcoat: MAT[name] ? 0 : 0.8, clearcoatRoughness: 0.15, fog: false, side: THREE.DoubleSide });
     m.onBeforeCompile = (s) => {
       s.uniforms.cpMix = this.paint;
@@ -426,7 +421,7 @@ function roadCanvas(): HTMLCanvasElement {
   const c = document.createElement("canvas");
   c.width = c.height = 512;
   const g = c.getContext("2d")!;
-  g.fillStyle = PAGE; g.fillRect(0, 0, 512, 512); g.fillStyle = "#c3c8cd";                // a 1 m grid
+  g.fillStyle = BG; g.fillRect(0, 0, 512, 512); g.fillStyle = "#c3c8cd";                // a 1 m grid
   for (const k of [0, 256]) { g.fillRect(k, 0, 5, 512); g.fillRect(0, k, 512, 5); }
   return c;
 }

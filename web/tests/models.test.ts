@@ -7,6 +7,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { finite, naca, solve, velocity, viscous } from "../src/model/airfoil.ts";
 import { kt } from "./kt.ts";
+import { BG, INK, PURPLE, RED, SOFT } from "../src/palette.ts";
 import { march } from "../src/model/boundary.ts";
 import { CAR, G, RHO } from "../src/model/constants.ts";
 import { circle, cornerSpeed, lap, makeTrack, setup } from "../src/model/corner.ts";
@@ -107,4 +108,9 @@ test("every governing equation shown on the page adds up", async () => {
       assert.ok(Math.abs(sum - r.left.N) < 1e-6 * Math.max(1, Math.abs(r.left.N)), `${e.id} ${r.left.id}: ${sum} against ${r.left.N}`);
     }
   }
+});
+
+test("the style sheet and the 3D view use the same palette", () => {
+  const css = readFileSync(new URL("../src/style.css", import.meta.url), "utf8"), v = (n: string) => css.match(new RegExp(`--${n}:(#[0-9a-f]+)`))![1].replace(/^#(.)(.)(.)$/, "#$1$1$2$2$3$3");
+  assert.deepEqual(["bg", "ink", "soft", "accent", "down", "drive", "drag", "weight", "tyre"].map(v), [BG, INK, SOFT, PURPLE, PURPLE, PURPLE, RED, SOFT, SOFT]);
 });
