@@ -1,0 +1,568 @@
+{
+  "note": "ASSUMED illustrative aero map and parameters (config/eras/illustrative.toml). Not real car data.",
+  "one_dof": {
+    "natural_frequency_hz": 4.138585104306528,
+    "damping_ratio": 0.14054451908082352,
+    "onset_kind": "hopf",
+    "onset_kmh_eigenvalues": 291.9385793600551,
+    "onset_kmh_routh_hurwitz": 291.93857936005537,
+    "onset_kmh_measured_from_simulation": 291.93859562491673,
+    "measured_minus_predicted_kmh": 1.6264861636727803e-05,
+    "onset_frequency_hz": 4.82694962704577,
+    "onset_equilibrium_mm": 15.650080709239296,
+    "peak_ride_height_mm": 30.0,
+    "onset_G_N_per_m": 310848.3988126025,
+    "onset_G_crit_N_per_m": 310848.3988126046,
+    "G_over_k_at_onset": 0.658612083964887,
+    "min_possible_G_crit_over_k_4zeta_1_plus_zeta": 0.6411891236979339,
+    "omega_tau_at_onset": 0.9098585692544989,
+    "growth_rate_check": {
+      "speeds_kmh": [
+        286.099807772854,
+        289.01919356645453,
+        291.9385793600551,
+        294.85796515365564,
+        297.7773509472562
+      ],
+      "simulated_1_per_s": [
+        -0.3586676392702541,
+        -0.1801444500829405,
+        1.3991508665136474e-09,
+        0.18155153471073496,
+        0.3643077428781932
+      ],
+      "eigenvalue_1_per_s": [
+        -0.3586676360530734,
+        -0.1801444527668594,
+        -1.867730851185582e-14,
+        0.18155153678572433,
+        0.3643077317447967
+      ]
+    },
+    "rk4_stability_margin_at_onset": 137.04821312140558,
+    "rk4_stability_margin_on_bump_stop": 57.46394415897657,
+    "divergence_index_max": 0.05578725970138664,
+    "onset_kmh_convective_lag": 293.9463743459551,
+    "onset_kind_no_lag": "none"
+  },
+  "two_dof": {
+    "onset_kind": "hopf",
+    "onset_kmh": 288.3385348784277,
+    "onset_frequency_hz": 4.776627265234379,
+    "onset_front_ride_height_mm": 9.339898805911378,
+    "onset_rear_ride_height_mm": 21.06794442454233,
+    "mode_front_over_rear_amplitude": 0.6446218722464897,
+    "mode_front_rear_phase_deg": 10.597482250163779,
+    "modes_at_rest_hz_and_damping_ratio": [
+      [
+        4.102768466685515,
+        0.14004543910964332
+      ],
+      [
+        7.082388436268163,
+        0.15178139952375486
+      ],
+      [
+        14.120859229504397,
+        0.7115139540687558
+      ],
+      [
+        15.756496097575154,
+        0.7248584034548926
+      ]
+    ],
+    "onset_kind_no_lag": "none",
+    "onset_kmh_pitch_locked": 351.1194275232796,
+    "onset_kmh_rigid_tires": "none",
+    "rk4_stability_margin_at_onset": 38.76302812678113
+  },
+  "mechanism": {
+    "150_kmh_equilibrium_mm": 40.1723696347151,
+    "220_kmh_equilibrium_mm": 28.21748992346102,
+    "292_kmh_equilibrium_mm": 15.650080709239296,
+    "340_kmh_equilibrium_mm": 10.0362819656953
+  },
+  "eigen_scan": {
+    "speeds_kmh": [
+      50.0,
+      345.0
+    ],
+    "one_dof_max_growth_at_345": 3.3636748340346765,
+    "two_dof_max_growth_at_345": 2.7912843285703257,
+    "two_dof_front_reaches_bump_stop_kmh": 336.2554718753324
+  },
+  "onset_vs_lag": {
+    "constant_zeta_0.07": {
+      "min_onset_kmh": 261.7186923967626,
+      "at": 0.037754288177567326,
+      "onset_exists_from": 0.004,
+      "onset_exists_to": 0.25
+    },
+    "constant_zeta_0.14": {
+      "min_onset_kmh": 290.7050300605432,
+      "at": 0.037754288177567326,
+      "onset_exists_from": 0.004,
+      "onset_exists_to": 0.25
+    },
+    "constant_zeta_0.28": {
+      "min_onset_kmh": 337.1609301829162,
+      "at": 0.037754288177567326,
+      "onset_exists_from": 0.009146101038546533,
+      "onset_exists_to": 0.15584632946732876
+    },
+    "convective_zeta_0.07": {
+      "min_onset_kmh": 261.7607557256489,
+      "at": 0.7550857635513464,
+      "onset_exists_from": 0.08,
+      "onset_exists_to": 5.0
+    },
+    "convective_zeta_0.14": {
+      "min_onset_kmh": 290.735894143975,
+      "at": 0.8497812409839364,
+      "onset_exists_from": 0.12833154343999326,
+      "onset_exists_to": 5.0
+    },
+    "convective_zeta_0.28": {
+      "min_onset_kmh": 337.20713463208256,
+      "at": 1.0762888844141263,
+      "onset_exists_from": 0.2934333156837003,
+      "onset_exists_to": 5.0
+    },
+    "one_over_omega_n_ms": 38.456365902994705
+  },
+  "kick_response": {
+    "0.97": {
+      "speed_kmh": 283.1804219792534,
+      "equilibrium_mm": 16.935240109413062,
+      "final_amplitude_mm": 0.0,
+      "final_frequency_hz": 0.0,
+      "min_ride_height_mm": 16.93524010940917,
+      "max_ride_height_mm": 16.935240109417194
+    },
+    "1.03": {
+      "speed_kmh": 300.69673674085675,
+      "equilibrium_mm": 14.449833518067093,
+      "final_amplitude_mm": 12.97478605588284,
+      "final_frequency_hz": 5.281830595881454,
+      "min_ride_height_mm": 3.287520061249048,
+      "max_ride_height_mm": 29.237225440502595
+    }
+  },
+  "energy": {
+    "speed_kmh": 300.69673674085675,
+    "small_amplitude_in_over_out_measured": 1.150387502831286,
+    "small_amplitude_in_over_out_formula_G_tau_over_c_1_plus_w2tau2": 1.1703699225935107,
+    "limit_cycle_amplitude_mm": 12.974498132303289,
+    "limit_cycle_aero_work_J_per_cycle": 86.87498153285978,
+    "limit_cycle_damper_dissipation_J_per_cycle": 86.87498354287547,
+    "limit_cycle_force_height_loop_area_J": 86.86798361831327,
+    "below_onset_in_over_out": 0.8532695294376108,
+    "below_onset_in_over_out_formula": 0.8383193769915986
+  },
+  "bifurcation": {
+    "wall_seconds": 55.33873108398984,
+    "type": "supercritical Hopf (amplitude grows continuously from zero as sqrt(V - V_c); same attractor from small and large kicks)",
+    "sqrt_law_amplitude_mm_per_sqrt_kmh": 11.561945380579507,
+    "onset_kmh_extrapolated_from_limit_cycle_amplitudes": 291.9521069643075,
+    "onset_kmh_predicted": 291.9385793600551,
+    "max_difference_between_small_and_large_kick_mm_away_from_onset": 0.0010230259389185647,
+    "bump_stop_first_reached_kmh": 293.1063336774953,
+    "bump_stop_first_reached_pct_above_onset": 0.40000000000000036,
+    "zoom_table": [
+      {
+        "delta_pct": -0.5,
+        "speed_kmh": 290.4788864632548,
+        "amp_small_kick_mm": 0.0,
+        "amp_large_kick_mm": 0.0,
+        "min_ride_height_mm": 15.858363408011979
+      },
+      {
+        "delta_pct": -0.45000000000000007,
+        "speed_kmh": 290.6248557529348,
+        "amp_small_kick_mm": 0.0,
+        "amp_large_kick_mm": 0.0,
+        "min_ride_height_mm": 15.837428700598208
+      },
+      {
+        "delta_pct": -0.4,
+        "speed_kmh": 290.7708250426149,
+        "amp_small_kick_mm": 0.0,
+        "amp_large_kick_mm": 0.0,
+        "min_ride_height_mm": 15.81651765073398
+      },
+      {
+        "delta_pct": -0.35000000000000003,
+        "speed_kmh": 290.9167943322949,
+        "amp_small_kick_mm": 0.0,
+        "amp_large_kick_mm": 0.0,
+        "min_ride_height_mm": 15.795630256941779
+      },
+      {
+        "delta_pct": -0.3,
+        "speed_kmh": 291.06276362197497,
+        "amp_small_kick_mm": 0.0,
+        "amp_large_kick_mm": 0.0,
+        "min_ride_height_mm": 15.774766517566624
+      },
+      {
+        "delta_pct": -0.25,
+        "speed_kmh": 291.208732911655,
+        "amp_small_kick_mm": 0.0,
+        "amp_large_kick_mm": 1.5019235855007196e-11,
+        "min_ride_height_mm": 15.753926430776902
+      },
+      {
+        "delta_pct": -0.2,
+        "speed_kmh": 291.35470220133493,
+        "amp_small_kick_mm": 2.0726302618623293e-10,
+        "amp_large_kick_mm": 3.0288792307597845e-09,
+        "min_ride_height_mm": 15.733109994357244
+      },
+      {
+        "delta_pct": -0.15,
+        "speed_kmh": 291.50067149101505,
+        "amp_small_kick_mm": 4.452337803995121e-08,
+        "amp_large_kick_mm": 5.976289046971672e-07,
+        "min_ride_height_mm": 15.712317162327887
+      },
+      {
+        "delta_pct": -0.1,
+        "speed_kmh": 291.646640780695,
+        "amp_small_kick_mm": 9.63143566463931e-06,
+        "amp_large_kick_mm": 0.0001119728275621179,
+        "min_ride_height_mm": 15.691538447979484
+      },
+      {
+        "delta_pct": -0.04999999999999996,
+        "speed_kmh": 291.7926100703751,
+        "amp_small_kick_mm": 0.0020828161520908273,
+        "amp_large_kick_mm": 0.018325179588749713,
+        "min_ride_height_mm": 15.668721347604633
+      },
+      {
+        "delta_pct": 0.0,
+        "speed_kmh": 291.9385793600551,
+        "amp_small_kick_mm": 0.4301153625893882,
+        "amp_large_kick_mm": 1.2972644058616154,
+        "min_ride_height_mm": 15.221658417541988
+      },
+      {
+        "delta_pct": 0.04999999999999996,
+        "speed_kmh": 292.0845486497351,
+        "amp_small_kick_mm": 4.295563596246512,
+        "amp_large_kick_mm": 4.2995603148114965,
+        "min_ride_height_mm": 11.502674693732734
+      },
+      {
+        "delta_pct": 0.1,
+        "speed_kmh": 292.2305179394151,
+        "amp_small_kick_mm": 6.102931118150517,
+        "amp_large_kick_mm": 6.102931227218883,
+        "min_ride_height_mm": 9.845828827668786
+      },
+      {
+        "delta_pct": 0.15000000000000005,
+        "speed_kmh": 292.3764872290952,
+        "amp_small_kick_mm": 7.502734788039574,
+        "amp_large_kick_mm": 7.502796535747161,
+        "min_ride_height_mm": 8.597973720885994
+      },
+      {
+        "delta_pct": 0.2,
+        "speed_kmh": 292.52245651877524,
+        "amp_small_kick_mm": 8.695158658270941,
+        "amp_large_kick_mm": 8.69618168420986,
+        "min_ride_height_mm": 7.558310792051923
+      },
+      {
+        "delta_pct": 0.24999999999999997,
+        "speed_kmh": 292.6684258084552,
+        "amp_small_kick_mm": 9.761430084383552,
+        "amp_large_kick_mm": 9.761421561136862,
+        "min_ride_height_mm": 6.649171560649169
+      },
+      {
+        "delta_pct": 0.3,
+        "speed_kmh": 292.81439509813526,
+        "amp_small_kick_mm": 10.73584025661048,
+        "amp_large_kick_mm": 10.735775939394864,
+        "min_ride_height_mm": 5.832720056032883
+      },
+      {
+        "delta_pct": 0.35000000000000003,
+        "speed_kmh": 292.96036438781533,
+        "amp_small_kick_mm": 11.643298596119044,
+        "amp_large_kick_mm": 11.64326435971609,
+        "min_ride_height_mm": 5.085360402593107
+      },
+      {
+        "delta_pct": 0.4000000000000001,
+        "speed_kmh": 293.1063336774953,
+        "amp_small_kick_mm": 11.842871840029693,
+        "amp_large_kick_mm": 11.84280562522215,
+        "min_ride_height_mm": 4.904953463406456
+      },
+      {
+        "delta_pct": 0.44999999999999996,
+        "speed_kmh": 293.25230296717535,
+        "amp_small_kick_mm": 11.901611880161791,
+        "amp_large_kick_mm": 11.901592266454044,
+        "min_ride_height_mm": 4.837229838323648
+      },
+      {
+        "delta_pct": 0.5,
+        "speed_kmh": 293.3982722568553,
+        "amp_small_kick_mm": 11.94821593199742,
+        "amp_large_kick_mm": 11.948118624705721,
+        "min_ride_height_mm": 4.779981764341996
+      }
+    ],
+    "wide_table": [
+      {
+        "delta_pct": -6.0,
+        "speed_kmh": 274.42226459845176,
+        "amp_small_kick_mm": 0.0,
+        "amp_large_kick_mm": 0.0,
+        "min_ride_height_mm": 18.30467976464415
+      },
+      {
+        "delta_pct": -5.5,
+        "speed_kmh": 275.88195749525204,
+        "amp_small_kick_mm": 0.0,
+        "amp_large_kick_mm": 0.0,
+        "min_ride_height_mm": 18.070695382108315
+      },
+      {
+        "delta_pct": -5.0,
+        "speed_kmh": 277.3416503920523,
+        "amp_small_kick_mm": 0.0,
+        "amp_large_kick_mm": 0.0,
+        "min_ride_height_mm": 17.838985183168262
+      },
+      {
+        "delta_pct": -4.5,
+        "speed_kmh": 278.8013432888526,
+        "amp_small_kick_mm": 0.0,
+        "amp_large_kick_mm": 0.0,
+        "min_ride_height_mm": 17.609568724842728
+      },
+      {
+        "delta_pct": -3.9999999999999996,
+        "speed_kmh": 280.26103618565287,
+        "amp_small_kick_mm": 0.0,
+        "amp_large_kick_mm": 0.0,
+        "min_ride_height_mm": 17.382463052482098
+      },
+      {
+        "delta_pct": -3.4999999999999996,
+        "speed_kmh": 281.72072908245315,
+        "amp_small_kick_mm": 0.0,
+        "amp_large_kick_mm": 0.0,
+        "min_ride_height_mm": 17.15768276924027
+      },
+      {
+        "delta_pct": -3.0,
+        "speed_kmh": 283.1804219792534,
+        "amp_small_kick_mm": 0.0,
+        "amp_large_kick_mm": 0.0,
+        "min_ride_height_mm": 16.93524010941306
+      },
+      {
+        "delta_pct": -2.4999999999999996,
+        "speed_kmh": 284.6401148760537,
+        "amp_small_kick_mm": 0.0,
+        "amp_large_kick_mm": 0.0,
+        "min_ride_height_mm": 16.715145015066607
+      },
+      {
+        "delta_pct": -1.9999999999999998,
+        "speed_kmh": 286.099807772854,
+        "amp_small_kick_mm": 0.0,
+        "amp_large_kick_mm": 0.0,
+        "min_ride_height_mm": 16.497405215403163
+      },
+      {
+        "delta_pct": -1.5,
+        "speed_kmh": 287.55950066965426,
+        "amp_small_kick_mm": 0.0,
+        "amp_large_kick_mm": 0.0,
+        "min_ride_height_mm": 16.282026308333187
+      },
+      {
+        "delta_pct": -0.9999999999999996,
+        "speed_kmh": 289.01919356645453,
+        "amp_small_kick_mm": 0.0,
+        "amp_large_kick_mm": 4.0842329518397946e-11,
+        "min_ride_height_mm": 16.069011843747326
+      },
+      {
+        "delta_pct": -0.4999999999999998,
+        "speed_kmh": 290.4788864632548,
+        "amp_small_kick_mm": 9.344851628623196e-08,
+        "amp_large_kick_mm": 1.704807273301967e-05,
+        "min_ride_height_mm": 15.858363314041123
+      },
+      {
+        "delta_pct": 0.0,
+        "speed_kmh": 291.9385793600551,
+        "amp_small_kick_mm": 0.04568399358954953,
+        "amp_large_kick_mm": 2.5721732384847473,
+        "min_ride_height_mm": 15.60441589766595
+      },
+      {
+        "delta_pct": 0.5000000000000004,
+        "speed_kmh": 293.3982722568553,
+        "amp_small_kick_mm": 11.948153692219838,
+        "amp_large_kick_mm": 11.948154360421885,
+        "min_ride_height_mm": 4.780115719345754
+      },
+      {
+        "delta_pct": 1.0000000000000009,
+        "speed_kmh": 294.85796515365564,
+        "amp_small_kick_mm": 12.247906219680887,
+        "amp_large_kick_mm": 12.247871382696184,
+        "min_ride_height_mm": 4.366426760618592
+      },
+      {
+        "delta_pct": 1.5,
+        "speed_kmh": 296.31765805045586,
+        "amp_small_kick_mm": 12.45973861326423,
+        "amp_large_kick_mm": 12.459743789865042,
+        "min_ride_height_mm": 4.050564640898916
+      },
+      {
+        "delta_pct": 2.0000000000000004,
+        "speed_kmh": 297.7773509472562,
+        "amp_small_kick_mm": 12.642891024132187,
+        "amp_large_kick_mm": 12.642976875882415,
+        "min_ride_height_mm": 3.774988621995378
+      },
+      {
+        "delta_pct": 2.500000000000001,
+        "speed_kmh": 299.2370438440565,
+        "amp_small_kick_mm": 12.812401511033356,
+        "amp_large_kick_mm": 12.812416753124,
+        "min_ride_height_mm": 3.523164832488008
+      },
+      {
+        "delta_pct": 3.0,
+        "speed_kmh": 300.69673674085675,
+        "amp_small_kick_mm": 12.97475926840034,
+        "amp_large_kick_mm": 12.974599954237034,
+        "min_ride_height_mm": 3.2875733215498513
+      },
+      {
+        "delta_pct": 3.5000000000000004,
+        "speed_kmh": 302.156429637657,
+        "amp_small_kick_mm": 13.127885067757004,
+        "amp_large_kick_mm": 13.13296243547304,
+        "min_ride_height_mm": 3.0723446315306013
+      },
+      {
+        "delta_pct": 4.000000000000001,
+        "speed_kmh": 303.6161225344573,
+        "amp_small_kick_mm": 13.28969931629459,
+        "amp_large_kick_mm": 13.290489585192951,
+        "min_ride_height_mm": 2.8502591233064027
+      },
+      {
+        "delta_pct": 4.5,
+        "speed_kmh": 305.0758154312575,
+        "amp_small_kick_mm": 13.44783045403608,
+        "amp_large_kick_mm": 13.447806369440933,
+        "min_ride_height_mm": 2.6406858093819627
+      },
+      {
+        "delta_pct": 5.0,
+        "speed_kmh": 306.53550832805786,
+        "amp_small_kick_mm": 13.606442956289499,
+        "amp_large_kick_mm": 13.60671427261185,
+        "min_ride_height_mm": 2.4379249865866797
+      },
+      {
+        "delta_pct": 5.500000000000001,
+        "speed_kmh": 307.9952012248581,
+        "amp_small_kick_mm": 13.76059328487851,
+        "amp_large_kick_mm": 13.767734805879126,
+        "min_ride_height_mm": 2.251142221901522
+      },
+      {
+        "delta_pct": 6.0,
+        "speed_kmh": 309.4548941216584,
+        "amp_small_kick_mm": 13.93137055949579,
+        "amp_large_kick_mm": 13.931028680907051,
+        "min_ride_height_mm": 2.044468527922602
+      },
+      {
+        "delta_pct": 6.5,
+        "speed_kmh": 310.9145870184587,
+        "amp_small_kick_mm": 14.09753354810842,
+        "amp_large_kick_mm": 14.097196663524196,
+        "min_ride_height_mm": 1.8524839278479868
+      },
+      {
+        "delta_pct": 7.000000000000001,
+        "speed_kmh": 312.37427991525897,
+        "amp_small_kick_mm": 14.267947738174348,
+        "amp_large_kick_mm": 14.26824360368155,
+        "min_ride_height_mm": 1.6625920512076617
+      },
+      {
+        "delta_pct": 7.500000000000001,
+        "speed_kmh": 313.83397281205924,
+        "amp_small_kick_mm": 14.442722115308364,
+        "amp_large_kick_mm": 14.442146286293289,
+        "min_ride_height_mm": 1.4740852643123183
+      },
+      {
+        "delta_pct": 8.000000000000002,
+        "speed_kmh": 315.2936657088595,
+        "amp_small_kick_mm": 14.620579142799496,
+        "amp_large_kick_mm": 14.620579142799496,
+        "min_ride_height_mm": 1.28753645820985
+      },
+      {
+        "delta_pct": 8.5,
+        "speed_kmh": 316.75335860565974,
+        "amp_small_kick_mm": 14.806100252993533,
+        "amp_large_kick_mm": 14.806134352261134,
+        "min_ride_height_mm": 1.1000214899900196
+      },
+      {
+        "delta_pct": 9.0,
+        "speed_kmh": 318.2130515024601,
+        "amp_small_kick_mm": 14.995343154750138,
+        "amp_large_kick_mm": 14.995241668743272,
+        "min_ride_height_mm": 0.9139645014224358
+      },
+      {
+        "delta_pct": 9.5,
+        "speed_kmh": 319.6727443992603,
+        "amp_small_kick_mm": 15.188160554284881,
+        "amp_large_kick_mm": 15.188164301002153,
+        "min_ride_height_mm": 0.7292628487371873
+      },
+      {
+        "delta_pct": 10.0,
+        "speed_kmh": 321.13243729606063,
+        "amp_small_kick_mm": 15.387629957287274,
+        "amp_large_kick_mm": 15.387784824747843,
+        "min_ride_height_mm": 0.5435796983482235
+      }
+    ],
+    "without_bump_stop_at_plus_3pct": {
+      "min_ride_height_mm": -3.4199352849028712,
+      "max_ride_height_mm": 39.69232249516873
+    }
+  },
+  "two_dof_limit_cycle": {
+    "speed_kmh": 296.98869092478054,
+    "front_equilibrium_mm": 8.422628102767254,
+    "rear_equilibrium_mm": 19.51199704095052,
+    "front_amplitude_mm": 4.439940230551503,
+    "rear_amplitude_mm": 11.0729587401266,
+    "frequency_hz": 5.01523836336201,
+    "pitch_amplitude_mrad": 2.3067635327281644
+  },
+  "wall_seconds_total": 74.87508600000001
+}

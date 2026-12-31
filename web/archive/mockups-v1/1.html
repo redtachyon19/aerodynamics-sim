@@ -1,0 +1,22 @@
+<!doctype html><html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Mock-up 1: On the car</title><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..800&display=swap"><style>*{box-sizing:border-box}[hidden]{display:none!important}html,body{margin:0;height:100%;overflow-x:auto}body{min-width:1200px}button,select,input{font:inherit;color:inherit}button,select{cursor:pointer}canvas{display:block}
+:root{--bg:#c5d0c6;--ink:#14231a;--soft:#4b5d51;--hot:#d93a12;--line:#8fa093}
+body{background:var(--bg);color:var(--ink);font:500 17px/1.4 Archivo,sans-serif;height:100vh;position:relative;overflow:hidden}
+#view{position:absolute;inset:0;width:100%;height:100%}
+header{position:absolute;left:40px;right:40px;top:28px;display:flex;justify-content:space-between;align-items:flex-start}
+header select{background:none;border:0;border-bottom:2px solid var(--ink);font-weight:700;padding:0 2px 2px;margin:0 4px}
+#time{font-size:132px;line-height:.95;font-weight:750;font-stretch:118%;letter-spacing:-.045em;font-variant-numeric:tabular-nums;margin-top:14px}
+#verdict{font-size:24px;font-weight:600;margin-top:10px} #verdict.slow{color:var(--hot)}
+#undo{background:none;border:2px solid var(--ink);border-radius:3px;padding:8px 14px;font-weight:650} #undo:hover{background:var(--ink);color:var(--bg)} #undo:disabled{opacity:.35}
+.grip{position:absolute;touch-action:none;width:60px;margin-left:-30px}
+.rail{position:absolute;left:29px;width:2px;background:var(--ink)} .tick{position:absolute;left:21px;width:18px;height:2px;background:var(--ink)}
+.knob{position:absolute;left:2px;width:56px;height:34px;margin-top:-17px;background:var(--hot);color:#fff;border:0;border-radius:3px;font-weight:700;font-size:16px;cursor:grab;font-variant-numeric:tabular-nums;padding:0;touch-action:none} .knob:active{cursor:grabbing}
+.knob:focus-visible,button:focus-visible,select:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
+.name{position:absolute;width:270px} .name b{display:block;font-weight:700;font-size:19px} .name span{color:var(--soft)}
+.name label{display:flex;gap:8px;align-items:center;margin-top:8px;color:var(--ink);cursor:pointer} .name input{width:18px;height:18px;accent-color:var(--hot);margin:0}
+svg{position:absolute;inset:0;width:100%;height:100%;pointer-events:none} svg path{stroke:var(--ink);stroke-width:1.5;fill:none}
+footer{position:absolute;left:40px;right:40px;bottom:30px;display:grid;grid-template-columns:repeat(3,auto) 1fr;gap:56px;align-items:end}
+footer div b{display:block;font-size:34px;font-weight:700;line-height:1.1;font-variant-numeric:tabular-nums} footer div .bad{color:var(--hot)} footer div i{font-style:normal;color:var(--soft);font-size:18px;margin-left:8px;font-weight:700}
+#why{text-align:right;justify-self:end;max-width:34ch;text-wrap:balance;color:var(--ink)}
+</style></head><body><canvas id="view"></canvas><svg id="lead"></svg>
+<header><div><div>One lap of the <select id="track" aria-label="Circuit"><option value="0">fast circuit</option><option value="1">tight circuit</option></select> in the <select id="car" aria-label="Car"></select></div><div id="time">0:00.00</div><div id="verdict"></div></div><button id="undo">Undo all changes</button></header>
+<div id="grips"></div><footer><div>Top speed<b id="f1"></b></div><div>Slowest corner<b id="f2"></b></div><div>Downforce at 250 km/h<b id="f3"></b></div><p id="why" style="margin:0"></p></footer><script type="module" src="./1.ts"></script></body></html>

@@ -1,0 +1,87 @@
+# Illustrative "2022-style" parameter set for Phase 1.
+#
+# NOTHING IN THIS FILE IS REAL TEAM DATA. Phase 1 exists to get the dynamics and the
+# stability analysis right before the wind tunnel exists, so the aero map here is an
+# assumed analytic shape. Every value is tagged with where it came from:
+#
+#   [regulation]    a published regulation figure, quoted from memory; to be cited in Phase 4
+#   [derived]       computed from other values in this file (the formula is given, and a
+#                   unit test asserts the number matches it)
+#   [illustrative]  a plausible order of magnitude chosen by me, not a measurement
+#   [chosen]        picked on purpose to place the demonstration inside the speed range;
+#                   see the note beside it. These are the values to be most sceptical of.
+#
+# SI units throughout.
+
+[air]
+rho = 1.225            # kg/m^3  [illustrative] sea-level standard atmosphere
+
+# ------------------------------------------------------------------------------------
+# Two-degree-of-freedom heave and pitch model
+# ------------------------------------------------------------------------------------
+[heave_pitch]
+m_s = 698.0            # kg      [derived] 798 kg minimum car mass [regulation, 2022] minus the 100 kg of unsprung mass below
+I_y = 850.0            # kg m^2  [illustrative] sprung pitch inertia (radius of gyration about 1.1 m)
+wheelbase = 3.6        # m       [regulation] 2022 maximum wheelbase
+front_weight_fraction = 0.46   # - [illustrative] static front axle share; sets a = (1 - 0.46) * wheelbase
+S = 1.5                # m^2     [illustrative] reference (frontal) area, same placeholder as the Phase 0 budget
+
+[heave_pitch.front]
+k_s = 5.0e5            # N/m     [illustrative] axle heave rate (two wheel rates plus heave spring)
+c_s = 8.0e3            # N s/m   [illustrative] axle damping
+k_t = 5.4e5            # N/m     [illustrative] two tires at about 270 N/mm each
+m_u = 44.0             # kg      [illustrative] two front wheel assemblies
+h_static = 0.035       # m       [illustrative] front ride height at rest
+h_bump = 0.005         # m       [illustrative] ride height at which the plank / bump stop engages
+k_bump = 3.0e6         # N/m     [illustrative] contact stiffness
+
+[heave_pitch.rear]
+k_s = 3.5e5            # N/m     [illustrative]
+c_s = 8.0e3            # N s/m   [illustrative]
+k_t = 5.4e5            # N/m     [illustrative]
+m_u = 56.0             # kg      [illustrative] two rear wheel assemblies
+h_static = 0.065       # m       [illustrative] rear ride height at rest (30 mm of rake)
+h_bump = 0.005         # m       [illustrative]
+k_bump = 3.0e6         # N/m     [illustrative]
+
+[heave_pitch.aero]     # assumed two-station map, see vehicle/aero.py:TwoStationMap
+c_wing_front = 0.45    # -       [illustrative] front wing coefficient (ride-height independent here)
+xi_wing_front = -0.25  # -       [illustrative] acts a quarter wheelbase ahead of the front axle
+c_wing_rear = 0.55     # -       [illustrative] rear wing coefficient
+xi_wing_rear = 1.10    # -       [illustrative] acts just behind the rear axle
+c_ground = 2.0         # -       [illustrative] floor ground-effect coefficient at its peak (total C*S peaks at 4.5 m^2)
+h_peak = 0.030         # m       [chosen] ride height of peak floor downforce
+a = 1.0                # -       [illustrative] stall-side exponent
+b = 1.0                # -       [illustrative] normal-side decay
+w_rear = 0.6           # -       [illustrative] share of floor load made by the rear floor element
+xi_floor_front = 0.35  # -       [illustrative] front floor element position
+xi_floor_rear = 0.80   # -       [illustrative] rear floor element (diffuser region) position
+
+# ------------------------------------------------------------------------------------
+# One-degree-of-freedom heave model
+# ------------------------------------------------------------------------------------
+[heave]
+m = 698.0              # kg      [derived] = heave_pitch.m_s
+k = 471974.94          # N/m     [derived] sum over axles of k_s k_t / (k_s + k_t): spring and tire in series
+c = 5101.89            # N s/m   [derived] sum over axles of c_s (k_t / (k_s + k_t))^2: at low frequency the
+                       #                   damper only sees the fraction of body motion the tire does not absorb
+h0 = 0.050             # m       [derived] mean of the front and rear static ride heights
+h_bump = 0.005         # m       [illustrative] as the axles
+k_bump = 6.0e6         # N/m     [derived] both axle contacts together
+S = 1.5                # m^2     [illustrative] as above
+
+[heave.aero]           # C(h) = c_far + c_ground * g(h / h_peak), see vehicle/aero.py:PeakedCurve
+c_far = 1.0            # -       [derived] = c_wing_front + c_wing_rear
+c_ground = 2.0         # -       [illustrative] as above
+h_peak = 0.030         # m       [chosen] as above
+a = 1.0                # -       [illustrative]
+b = 1.0                # -       [illustrative]
+
+# ------------------------------------------------------------------------------------
+# Aero lag (shared by both models)
+# ------------------------------------------------------------------------------------
+[lag]
+mode = "constant"      #         "constant" (the brief's model), "convective" (tau = kappa * length / V) or "off"
+tau = 0.030            # s       [chosen] of the order of floor length / speed = 3.5 m / 70 m/s = 0.05 s
+kappa = 0.6            # -       [derived] makes the convective lag equal tau at 70 m/s: tau * 70 / length
+length = 3.5           # m       [illustrative] floor length, same placeholder as the Phase 0 budget

@@ -1,0 +1,26 @@
+[project]
+name = "aerodynamics-sim"
+version = "0.0.0"
+description = "Race car aerodynamics simulator with a self-written GPU lattice Boltzmann wind tunnel"
+readme = "README.md"
+requires-python = ">=3.12,<3.13"
+dependencies = [
+    "numpy",
+    "scipy",
+    "matplotlib",
+    "taichi",
+    "trimesh",
+]
+
+[dependency-groups]
+dev = ["pytest"]
+# Mesh repair back-ends, only needed from Phase 3 (geometry pipeline).
+geometry = ["manifold3d", "pymeshfix"]
+
+[tool.uv]
+# The code is run from the repo root, not installed as a wheel.
+package = false
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
+testpaths = ["lbm/tests", "vehicle/tests"]

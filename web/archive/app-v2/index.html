@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="color-scheme" content="light dark" />
+    <title>Aerodynamics Sim</title>
+  </head>
+  <body>
+    <header>
+      <h1>Aerodynamics Sim</h1>
+      <div id="cars" class="seg" role="group" aria-label="Car"></div>
+      <div id="refbar"><span><i class="key ref"></i>Reference: <b id="refName"></b></span><button id="setRef">Set as reference</button><button id="toRef">Reset to reference</button><button id="accuracy">Accuracy</button></div>
+    </header>
+    <div id="work">
+      <aside id="left">
+        <nav id="exps" aria-label="Experiments"></nav>
+        <div id="setup"></div>
+      </aside>
+      <main>
+        <section id="stage" aria-label="3D view">
+          <canvas id="view"></canvas><div id="labels"></div>
+          <div id="hud" role="status"></div>
+          <div id="legend" hidden><span>Suction</span><i></i><span>Pressure</span></div>
+          <div id="tools"><div class="seg" id="skin" role="group" aria-label="Surface"><button data-s="paint">Paint</button><button data-s="cp">Pressure</button></div><button class="tog" id="tFlow" aria-pressed="true">Airflow</button><button class="tog" id="tArrows" aria-pressed="true">Forces</button><div class="seg" id="views" role="group" aria-label="Camera"></div></div>
+          <div id="msg" role="status">Loading wind tunnel data…</div>
+        </section>
+        <div id="time"><button id="play" aria-label="Play or pause"></button><input type="range" id="scrub" min="0" max="1000" value="0" aria-label="Time"><output id="clock"></output><div class="seg" id="rate" role="group" aria-label="Playback speed"><button data-r="0.25">¼×</button><button data-r="1">1×</button><button data-r="3">3×</button></div></div>
+        <div id="live"><button id="kick" class="act">Hit a bump</button><button id="settle">Restart</button><span id="liveNote"></span></div>
+      </main>
+      <aside id="right">
+        <div class="tabs" role="tablist"><button role="tab" data-t="results">Results</button><button role="tab" data-t="physics">Physics</button></div>
+        <div id="results"></div>
+        <div id="physics" hidden></div>
+      </aside>
+    </div>
+    <dialog id="acc"></dialog>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

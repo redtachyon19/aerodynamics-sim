@@ -1,0 +1,22 @@
+# Python
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+
+# Node
+node_modules/
+web/dist/
+
+# Raw tunnel output (large, regenerable). Compact exports live in web/public/data/.
+runs/
+
+# Downloaded car models: ignored by default because many hobby-model licenses
+# forbid redistribution. A model is only un-ignored once its license is checked
+# and recorded in CREDITS.md and its era manifest. Manifests are always tracked.
+web/public/models/**
+!web/public/models/README.md
+!web/public/models/*/
+!web/public/models/*/manifest.json
+
+.DS_Store

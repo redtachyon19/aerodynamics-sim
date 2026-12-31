@@ -1,0 +1,21 @@
+<!doctype html><html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Mock-up 2: Run sheet</title><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Chivo:wght@400..800&display=swap"><style>*{box-sizing:border-box}[hidden]{display:none!important}html,body{margin:0;height:100%;overflow-x:auto}body{min-width:1200px}button,select,input{font:inherit;color:inherit}button,select{cursor:pointer}canvas{display:block}
+:root{--bg:#fbfcfd;--ink:#12213f;--soft:#5c6b86;--rule:#c9d1de;--blue:#1f49b6;--mark:#ffe14d;--sel:#e8eefb}
+body{background:var(--bg);color:var(--ink);font:400 16px/1.35 Chivo,sans-serif;font-variant-numeric:tabular-nums}
+main{max-width:1360px;margin:0 auto;padding:20px 32px 30px}
+header{display:flex;align-items:baseline;gap:28px;border-bottom:3px solid var(--ink);padding-bottom:12px} h1{font-size:28px;font-weight:750;margin:0;letter-spacing:-.01em}
+header label{font-size:16px} select{border:1px solid var(--rule);background:var(--bg);border-radius:3px;padding:5px 8px;margin-left:8px;font-weight:600}
+#add{margin-left:auto;background:var(--blue);color:#fff;border:0;border-radius:3px;padding:10px 18px;font-weight:650} #add:hover{background:var(--ink)} #add:disabled{opacity:.4}
+#view{width:100%;height:190px}
+table{border-collapse:collapse;width:100%;table-layout:fixed} th,td{text-align:left;padding:0 14px;height:36px;border-bottom:1px solid var(--rule);font-weight:400} th:first-child{width:236px;padding-left:0;color:var(--ink)} th small{color:var(--soft);font-size:14px;margin-left:5px}
+thead th,thead td{height:50px;border-bottom:2px solid var(--ink);vertical-align:middle} thead td{cursor:pointer}
+thead input{border:0;background:none;font-weight:700;font-size:17px;width:100%;padding:2px 0;text-overflow:ellipsis} .on{background:var(--sel)}
+.sec th{height:40px;vertical-align:bottom;padding-bottom:6px;font-weight:700;border-bottom:1px solid var(--ink)} .sec td{border-bottom:1px solid var(--ink)}
+.v{display:flex;align-items:center;gap:6px} .v span{min-width:44px} mark{background:var(--mark);color:inherit;padding:2px 7px;margin-left:-7px}
+.v button{width:28px;height:28px;border:1px solid var(--rule);background:var(--bg);border-radius:3px;line-height:1;padding:0;font-size:18px} .v button:hover{border-color:var(--blue);color:var(--blue)} .v button:first-of-type{margin-left:auto}
+.v select{margin:0;padding:3px 4px;width:100%}
+.res td{height:36px;font-size:18px} .res td i{font-style:normal;color:var(--soft);font-size:15px;margin-left:9px} .best{font-weight:750;color:var(--blue)}
+.key{color:var(--soft);margin:14px 0 0} .key mark{margin:0 4px 0 0;color:var(--ink)}
+.del{background:none;border:0;color:var(--soft);text-decoration:underline;padding:0;font-size:15px} .last td,.last th{border:0}
+:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
+</style></head><body><main><header><h1>Run sheet</h1><label>Test<select id="track"><option value="0">One lap, fast circuit</option><option value="1">One lap, tight circuit</option></select></label><button id="add">Add a run</button></header>
+<canvas id="view"></canvas><table id="t"></table><p class="key"><mark>Yellow</mark> changed from the first run. Blue is the best run in that row. Small figures are the difference from the first run.</p></main><script type="module" src="./2.ts"></script></body></html>

@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Aerodynamics Sim</title>
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=STIX+Two+Text:ital,wght@0,400..700;1,400&display=swap" />
+  </head>
+  <body>
+    <header><strong>Aerodynamics Sim</strong><nav id="picker" aria-label="Experiments"></nav></header>
+    <main id="bench">
+      <div class="top"><h1 id="title"></h1><button id="trust">Accuracy and limits</button></div>
+      <div id="eq"></div>
+      <div id="stage">
+        <div class="left">
+          <div class="tools">
+            <div class="seg" id="cams" role="group" aria-label="Camera"></div>
+            <div class="seg" id="skin" role="group" aria-label="Surface"><button data-s="paint">Livery</button><button data-s="cp">Pressure</button></div>
+            <label><input type="checkbox" id="t-air" /><span id="airName">Airflow</span></label>
+            <label><input type="checkbox" id="t-arrows" />Forces</label>
+            <label id="twinBox"><input type="checkbox" id="t-twin" />Ghost</label>
+          </div>
+          <div class="fig" id="fig"><div id="hud"></div><span id="legend"><span>Suction</span><i></i><span>Pressure</span></span><button id="full">Full screen</button><div id="msg" role="status">Loading wind tunnel data…</div></div>
+        </div>
+        <div class="graphs"><div class="graph" id="g0"><h3></h3></div><div class="graph" id="g1"><h3></h3></div><div class="graph" id="g2"><h3></h3></div></div>
+      </div>
+      <div id="play"><div id="go"></div><input type="range" id="scrub" min="0" max="1000" value="0" aria-label="Time" /><output id="clock"></output><div class="seg" id="rate" role="group" aria-label="Playback speed"><button data-r="0.25">¼×</button><button data-r="0.5">½×</button><button data-r="1">1×</button><button data-r="3">3×</button></div></div>
+      <div id="setup" role="group" aria-label="Setup"></div>
+    </main>
+    <section id="results"></section>
+    <section id="theory"></section>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
