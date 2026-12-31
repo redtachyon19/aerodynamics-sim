@@ -26,6 +26,6 @@ web/public/models/
 }
 ```
 
-Model files in this folder are git-ignored by default; only this README and the manifests are
-tracked. See the main [README](../../../README.md) for what makes a model usable in the tunnel
+Model files in this folder are not git-ignored, so `git add .` picks them up. Do not commit one
+until its license is recorded as allowing redistribution. See the main [README](../../../README.md) for what makes a model usable in the tunnel
 and how to convert other formats to GLB.

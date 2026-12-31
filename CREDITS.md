@@ -15,8 +15,8 @@ Rules this project follows:
 - A model's license is checked **before** it is used as tunnel geometry. The pipeline cleans the
   mesh, may swap its floor, and exports derived meshes, so "no derivatives" terms rule a model out
   for the tunnel, and "no redistribution" terms keep its files out of the repository.
-- Model files are git-ignored by default (see `.gitignore`); a model is only tracked once its
-  license is recorded here as allowing redistribution.
+- Model files are not git-ignored; a model is only committed once its license is recorded here as
+  allowing redistribution.
 
 ## Disclaimer
 
