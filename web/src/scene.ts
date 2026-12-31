@@ -22,6 +22,8 @@ const MAT: Record<string, { color: string; rough: number; metal: number }> = {
 };
 
 /** Pressure colours: suction blue, ambient neutral, pressure red. Shared by shader, legend and road map. */
+/** The page background (--bg in style.css). The scene fades into it, so the two must match. */
+export const PAGE = "#eceef0";
 export const CP_STOPS: [number, string][] = [[-2, "#0b3fd1"], [-1, "#2f8cf0"], [-0.4, "#9fd0f5"], [0, "#e9e7e2"], [0.4, "#f3a27a"], [1, "#d4301f"]];
 const stops = CP_STOPS.map(([v, c]) => ({ v, c: new THREE.Color(c) }));
 const cpGLSL = `vec3 cpColor(float c){ vec3 r=vec3(${stops[0].c.toArray().map((x) => x.toFixed(4))});
@@ -143,7 +145,7 @@ export class Scene {
   /** Position of the other car, if it is shown. */
   other(): [number, number] | null { const t = this.twin?.root; return t?.visible ? [t.position.x, t.position.y] : null; }
   private paintSky() {
-    const c = new THREE.Color("#ffffff");                                 // white paper: whatever is far away fades into the page
+    const c = new THREE.Color(PAGE);                                      // plain paper: whatever is far away fades into the page
     this.scene.background = c; this.scene.fog = this.trackGroup.children.length > 0 ? new THREE.Fog(c, 30, 260) : new THREE.Fog(c, 11, 21);
   }
 
@@ -424,7 +426,7 @@ function roadCanvas(): HTMLCanvasElement {
   const c = document.createElement("canvas");
   c.width = c.height = 512;
   const g = c.getContext("2d")!;
-  g.fillStyle = "#ffffff"; g.fillRect(0, 0, 512, 512); g.fillStyle = "#d3d8dd";                // a 1 m grid
+  g.fillStyle = PAGE; g.fillRect(0, 0, 512, 512); g.fillStyle = "#c3c8cd";                // a 1 m grid
   for (const k of [0, 256]) { g.fillRect(k, 0, 5, 512); g.fillRect(0, k, 512, 5); }
   return c;
 }

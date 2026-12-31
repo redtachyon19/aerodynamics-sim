@@ -1,11 +1,11 @@
-// The figure: the 3D car, on white, with every force and its live reading on top.
+// The figure: the 3D car, on the page colour, with every force and its live reading on top.
 import { $, fmtN, type Lab } from "./lab";
-import { Scene, type Flaps, type Frame, type View } from "./scene";
+import { PAGE, Scene, type Flaps, type Frame, type View } from "./scene";
 import { flapsOf } from "./sim/experiments";
 import type { Kind, Live } from "./sim/theory";
 
 export interface Look { bg: string; ink: string; soft: string; colors: Record<Kind, string> }
-export const PAPER: Look = { bg: "#ffffff", ink: "#111111", soft: "#5a5d61", colors: { down: "#1450a3", drag: "#b3261e", drive: "#1c7040", weight: "#4c4f53", tyre: "#7a4b00", sum: "#111111" } };
+export const PAPER: Look = { bg: PAGE, ink: "#111111", soft: "#5a5d61", colors: { down: "#1450a3", drag: "#b3261e", drive: "#1c7040", weight: "#4c4f53", tyre: "#7a4b00", sum: "#111111" } };
 export const CAMS: Record<string, [View, string][]> = {
   tunnel: [["front", "Front"], ["rear", "Rear"], ["frontWing", "Front wing"], ["rearWing", "Rear wing"], ["side", "Side"], ["under", "Under"], ["top", "Top"]],
   ride: [["side", "Side"], ["front", "Front"], ["rear", "Rear"], ["top", "Top"]],
