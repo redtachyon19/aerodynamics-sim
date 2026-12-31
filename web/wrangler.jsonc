@@ -1,0 +1,6 @@
+{
+  "name": "aerodynamics-sim",
+  "compatibility_date": "2026-12-01",
+  // Publish the Vite build, not the source folder.
+  "assets": { "directory": "./dist" }
+}
