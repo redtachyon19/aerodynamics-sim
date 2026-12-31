@@ -1,5 +1,7 @@
 // Everything on the page that is not 3D: live equations, graphs, the explanation, the setup panel and the results.
 import { accuracy } from "./accuracy";
+import "./dropdown";
+import type { DropDown } from "./dropdown";
 import type { Figure } from "./figure";
 import { $, CARS, COND, describe, fmtN, show, type Curve, type GhostKind, type Graph, type Lab } from "./lab";
 import { TRACKS } from "./model/tracks";
@@ -56,19 +58,21 @@ const TEST: Record<string, Group> = { tunnel: ["Test", ["speed"]], ride: ["Test"
 const groups = (id: string): Group[] => [TEST[id], ["Wings", ["ff", "rf"], ["ride", "corner"].includes(id) ? undefined : "wing"], ["Body", id === "tunnel" ? ["height", "rake"] : ["height", "rake", "mass"]],
   ...(id === "ride" ? [["Springs", ["stiff", "damp"]] as Group] : id === "tunnel" ? [] : [["Engine and tyres", ["power", "mu"]] as Group]), ["Downforce", ["corr"]]];
 export function setupPanel(lab: Lab, el: HTMLElement, go: HTMLElement) {
-  const options = (o: string[][]) => o.map(([a, b]) => `<option value="${a}">${b}</option>`).join("");
+  const pick = (p: string, name: string) => `<div class="pick"><span>${name}</span><drop-down data-p="${p}" label="${name}"></drop-down></div>`;
+  const choices = (p: string): string[][] => p === "car" ? Object.entries(CARS) : p === "ghost" ? [["saved", "Saved setup"], ["bare", "Yours, no downforce"]] : p === "track" ? TRACKS.map((t, i) => [`${i}`, t.name])
+    : lab.exp.id === "tunnel" ? [["fixed", "Closed"], ["rear", "Rear open"], ["both", "Both open"]] : [["fixed", "None"], ["rear", "Rear (DRS)"], ["both", "Front and rear (active)"]];
   const slider = (k: NumKey) => { const v = VAR[k]; return `<div class="knob" title="${v.tip}"><label for="k-${k}">${k === "corr" ? "Correction" : v.label}</label><span><input type="number" data-n="${k}" min="${v.min}" max="${v.max}" step="${v.step}" aria-label="${v.label}, value"><i>${v.unit}</i></span><input type="range" id="k-${k}" data-n="${k}" min="${v.min}" max="${v.max}" step="${v.step}"></div>`; };
-  const box = (k: "wing" | "track") => `<label class="pick"><span>${k === "track" ? "Circuit" : "Movable wings"}</span><select data-p="${k}">${options(k === "track" ? TRACKS.map((t, i) => [`${i}`, t.name]) : lab.exp.id === "tunnel" ? [["fixed", "Closed"], ["rear", "Rear open"], ["both", "Both open"]] : [["fixed", "None"], ["rear", "Rear (DRS)"], ["both", "Front and rear (active)"]])}</select></label>`;
   const fill = () => {
     const id = lab.exp.id;
-    el.innerHTML = `<section class="car"><h2>Car</h2><label class="pick"><span>Your car</span><select data-p="car">${options(Object.entries(CARS))}</select></label>
-      ${lab.kindFree ? `<label class="pick"><span>Ghost car</span><select data-p="ghost">${options([["saved", "Saved setup"], ["bare", "Yours, no downforce"]])}</select></label>` : ""}
+    el.innerHTML = `<section class="car"><h2>Car</h2>${pick("car", "Your car")}
+      ${lab.kindFree ? pick("ghost", "Ghost car") : ""}
       <p class="saved"><span></span><button class="save">Use my setup as the ${lab.other}</button></p></section>`
-      + groups(id).map(([name, ks, extra]) => `<section><h2>${name}</h2>${extra ? box(extra) : ""}${ks.map(slider).join("")}</section>`).join("");
+      + groups(id).map(([name, ks, extra]) => `<section><h2>${name}</h2>${extra ? pick(extra, extra === "track" ? "Circuit" : "Movable wings") : ""}${ks.map(slider).join("")}</section>`).join("");
+    el.querySelectorAll<DropDown>("drop-down").forEach((d) => { d.options = choices(d.dataset.p!); });
   };
   const sync = () => {
     const from = lab.start(lab.exp.id);
-    el.querySelectorAll<HTMLSelectElement>("select").forEach((x) => { const p = x.dataset.p!; x.value = p === "ghost" ? lab.kind : `${lab.s[p as "wing"]}`; });
+    el.querySelectorAll<DropDown>("drop-down").forEach((x) => { const p = x.dataset.p!; x.value = p === "ghost" ? lab.kind : `${lab.s[p as "wing"]}`; });
     el.querySelectorAll<HTMLInputElement>("input").forEach((i) => { const k = i.dataset.n as NumKey, v = VAR[k]; if (i.type === "number") { if (document.activeElement !== i) i.value = show(k, lab.s[k]).replace("−", "-"); i.classList.toggle("changed", lab.s[k] !== from[k]); } else { i.value = `${lab.s[k]}`; i.style.setProperty("--f", `${((lab.s[k] - v.min) / (v.max - v.min)) * 100}%`); } });
     $(".saved span", el).textContent = lab.kind === "bare" ? "The same car with its downforce switched off." : `${lab.exp.id === "follow" ? "Car ahead" : lab.kindFree ? "Saved" : "Compared with"}: ${describe(lab.saved)}.`;
   };
@@ -78,7 +82,7 @@ export function setupPanel(lab: Lab, el: HTMLElement, go: HTMLElement) {
   el.addEventListener("click", (e) => { if ((e.target as HTMLElement).closest(".save")) lab.saveGhost(); });
   el.addEventListener("input", (e) => { const i = e.target as HTMLInputElement, k = i.dataset.n as NumKey | undefined; if (!k || i.value === "" || !Number.isFinite(+i.value)) return; const v = VAR[k]; lab.set(k, Math.min(v.max, Math.max(v.min, +i.value))); });
   el.addEventListener("focusout", (e) => { if ((e.target as HTMLElement).matches("[type=number]")) sync(); });
-  el.addEventListener("change", (e) => { const i = e.target as HTMLSelectElement, p = i.dataset.p; if (p === "track") { lab.set("track", +i.value); lab.restart(); } else if (p === "wing") lab.set("wing", i.value as Setup["wing"]); else if (p === "ghost") lab.setKind(i.value as GhostKind); else if (p === "car") lab.car(i.value).catch(fail); });
+  el.addEventListener("change", (e) => { const i = e.target as DropDown, p = i.dataset.p; if (p === "track") { lab.set("track", +i.value); lab.restart(); } else if (p === "wing") lab.set("wing", i.value as Setup["wing"]); else if (p === "ghost") lab.setKind(i.value as GhostKind); else if (p === "car") lab.car(i.value).catch(fail); });
   lab.on((w) => { if (w === "exp") fill(); sync(); });
   return () => { const v = lab.playing ? "Pause" : "Run"; if (play.textContent !== v) play.textContent = v; kick.hidden = lab.exp.id !== "ride"; };
 }
@@ -88,8 +92,8 @@ export function trust(b: HTMLElement) { const d = document.createElement("dialog
 /* ---------- results against the ghost, and any result against any variable ---------- */
 export function results(lab: Lab, el: HTMLElement, colors: Parameters<typeof graph>[2]) {
   const axis: Record<string, { x: NumKey; y: string }> = {}; let job: Generator<void> | null = null, wait = 0, curve: { x: number[]; a: number[]; b: number[] } | null = null, dirty = true;
-  el.innerHTML = `<div><h2>Results</h2><table><thead><tr><th></th><th>Your car</th><th class="g"></th><th>Difference</th></tr></thead><tbody></tbody></table></div><div class="sweep"><h2><select aria-label="Result to plot"></select> against <select aria-label="Variable to change"></select></h2><div class="graph"></div></div>`;
-  const [sy, sx] = el.querySelectorAll("select"), ax = () => (axis[lab.exp.id] ??= { x: lab.exp.x, y: lab.exp.y }), name = () => lab.other;
+  el.innerHTML = `<div><h2>Results</h2><table><thead><tr><th></th><th>Your car</th><th class="g"></th><th>Difference</th></tr></thead><tbody></tbody></table></div><div class="sweep"><h2><drop-down label="Result to plot"></drop-down> against <drop-down label="Variable to change"></drop-down></h2><div class="graph"></div></div>`;
+  const [sy, sx] = el.querySelectorAll<DropDown>("drop-down"), ax = () => (axis[lab.exp.id] ??= { x: lab.exp.x, y: lab.exp.y }), name = () => lab.other;
   const begin = () => { job = sweep(); wait = performance.now() + 150; };
   function* sweep(): Generator<void> {
     const { x: k, y } = ax(), v = VAR[k], [P, Q] = lab.sides, e = lab.exp, step = Math.min(v.step, 1), xs = [...new Set(Array.from({ length: 25 }, (_, i) => Math.round((v.min + ((v.max - v.min) * i) / 24) / step) * step))], a: number[] = [], b: number[] = [], bare = lab.kind === "bare" && lab.kindFree;
@@ -103,7 +107,7 @@ export function results(lab: Lab, el: HTMLElement, colors: Parameters<typeof gra
   sx.addEventListener("change", () => { ax().x = sx.value as NumKey; curve = null; begin(); }); sy.addEventListener("change", () => { ax().y = sy.value; curve = null; begin(); });
   const f = (v: number, m: Sol["m"] extends never ? never : { dp: number; none?: string }) => (Number.isFinite(v) ? v.toLocaleString("en-GB", { minimumFractionDigits: m.dp, maximumFractionDigits: m.dp }).replace("-", "−") : m.none ?? "none");
   lab.on((why) => {
-    if (why === "exp") { curve = null; const o = (l: [string, string][]) => l.map(([a, b]) => `<option value="${a}">${b}</option>`).join(""); sy.innerHTML = o(lab.exp.metrics.map((m) => [m.k, m.label])); sx.innerHTML = o([...new Set(groups(lab.exp.id).flatMap((g) => g[1]))].map((k) => [k, VAR[k].label.toLowerCase()])); sy.value = ax().y; sx.value = ax().x; }
+    if (why === "exp") { curve = null; sy.options = lab.exp.metrics.map((m) => [m.k, m.label]); sx.options = [...new Set(groups(lab.exp.id).flatMap((g) => g[1]))].map((k) => [k, VAR[k].label.toLowerCase()]); sy.value = ax().y; sx.value = ax().x; }
     $(".g", el).textContent = name()[0].toUpperCase() + name().slice(1);
     $("tbody", el).innerHTML = lab.exp.metrics.map((m) => { const a = lab.now.m[m.k], b = lab.was.m[m.k], d = a - b, small = !(Math.abs(d) >= 0.5 * 10 ** -m.dp); return `<tr><th scope="row">${m.label}</th><td>${f(a, m)} <i>${Number.isFinite(a) ? m.unit : ""}</i></td><td>${f(b, m)} <i>${Number.isFinite(b) ? m.unit : ""}</i></td><td class="${small || !m.good ? "" : d * m.good > 0 ? "up" : "dn"}">${small ? "same" : `${d > 0 ? "+" : "−"}${f(Math.abs(d), m)}`}</td></tr>`; }).join("");
     begin();
