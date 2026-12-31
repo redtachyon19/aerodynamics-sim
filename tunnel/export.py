@@ -85,10 +85,11 @@ class Flow:
         return self.k * map_coordinates(self.m[..., 0], q, order=1, mode="nearest") / np.maximum(w, 1e-3), w
 
 
-def surface_cp(flow: Flow, p, n):
-    """Pressure just off the surface: the first probe distance that is mostly in fluid."""
+def surface_cp(flow: Flow, p, n, both=False):
+    """Pressure just off the surface: the first probe distance that is mostly in fluid.
+    both: also try the other side, for sheets whose normals may point into the car."""
     out, done = np.zeros(len(p)), np.zeros(len(p), bool)
-    for d in (1.0, 1.5, 2.2, 3.0):
+    for d in (1.0, 1.5, 2.2, 3.0) + ((-1.0, -1.5, -2.2) if both else ()):
         c, w = flow.cp(p + n * d * flow.tn.dx)
         use = ~done & (w > 0.35)
         out[use] = c[use]
@@ -120,10 +121,12 @@ def streamlines(flow: Flow, seeds, length=9.0, step=0.03, keep=3):
     return lines
 
 
-def seed_points(wb):
+def seed_points(wb, tall=False):
     s = [(-2.0, y, z) for z in (0.03, 0.07, 0.12, 0.2, 0.3, 0.42, 0.56, 0.72, 0.9, 1.1) for y in (0.02, 0.14, 0.27, 0.42, 0.58, 0.75, 0.95)]
     s += [(0.75, y, z) for z in (0.05, 0.10, 0.16) for y in (0.22, 0.32, 0.42, 0.52, 0.62, 0.72)]     # into the floor
     s += [(wb - 0.25, y, 0.09) for y in (0.1, 0.2, 0.3, 0.4)]                                       # diffuser
+    if tall:
+        s += [(-2.0, y, z) for z in (1.3, 1.5, 1.7, 1.9) for y in (0.02, 0.27, 0.58, 0.95)]
     return np.array(s, float)
 
 
@@ -139,15 +142,32 @@ def write_mesh(key, parts):
     return dict(v=v, f=f, n=vertex_normals(v, f), wheel=wheel, meta=meta)
 
 
+def write_look(car, look):
+    """mesh.bin and the extra files of a downloaded car: skin.bin (int8 normals, then float32 uv) and its images."""
+    d = DATA / car.key
+    d.mkdir(parents=True, exist_ok=True)
+    v, f = look["v"].astype(np.float32), look["f"]
+    (d / "mesh.bin").write_bytes(v.tobytes() + f.tobytes())
+    n = np.zeros((len(v), 4), np.int8)
+    n[:, :3] = np.round(np.clip(look["n"], -1, 1) * 127)
+    (d / "skin.bin").write_bytes(n.tobytes() + look["uv"].astype(np.float32).tobytes())
+    out = []
+    for k, (m, im) in enumerate(look["materials"]):
+        if im is not None:
+            im.save(d / f"m{k}.webp", quality=86)
+        out.append(dict(m, map=im is not None))
+    return dict(v=v, f=f, n=look["n"], wheel=look["wheel"], meta=look["meta"], both=True), out
+
+
 def write_run(key, k, run, mesh):
     flow = Flow(run)
     hf, hr = run.h
     p = np.where(mesh["wheel"][:, None], mesh["v"], place_body(mesh["v"], hf, hr, run.wb))
-    cp = np.clip(np.round(surface_cp(flow, p, mesh["n"]) * CP_SCALE), -127, 127).astype(np.int8)
+    cp = np.clip(np.round(surface_cp(flow, p, mesh["n"], mesh.get("both", False)) * CP_SCALE), -127, 127).astype(np.int8)
     X, Y = np.meshgrid(np.linspace(MAP["x0"], MAP["x1"], MAP["nx"]), np.linspace(0.01, MAP["y1"], MAP["ny"]), indexing="ij")
     q = np.stack([X.ravel(), Y.ravel(), np.full(X.size, 0.6 * run.tn.dx)], -1)
     road = np.clip(np.round(flow.cp(q)[0] * CP_SCALE), -127, 127).astype(np.int8)
-    lines = streamlines(flow, seed_points(run.wb))
+    lines = streamlines(flow, seed_points(run.wb, run.tn.height > 2.5))
     pts = np.concatenate([np.column_stack([a, s]) for a, s in lines])
     ipts = np.clip(np.round(pts * [2000, 2000, 2000, 8000]), -32767, 32767).astype(np.int16)
     pad = (-(len(cp) + len(road))) % 2

@@ -181,24 +181,25 @@ export class Scene {
     const { info } = car, root = new THREE.Group(), body = new THREE.Group(), rig: Rig = { root, body, wheels: [], flaps: {}, wheelbase: info.wheelbase };
     body.matrixAutoUpdate = false; root.add(body); this.world.add(root);
     const pos = new THREE.BufferAttribute(car.pos, 3), index = new THREE.BufferAttribute(car.index, 1), master = new THREE.BufferGeometry();
-    master.setAttribute("position", pos); master.setIndex(index); master.computeVertexNormals();
+    master.setAttribute("position", pos); master.setIndex(index);
+    if (car.skin) { master.setAttribute("normal", new THREE.BufferAttribute(car.skin.normal, 4, true)); master.setAttribute("uv", new THREE.BufferAttribute(car.skin.uv, 2)); } else master.computeVertexNormals();
     const cp = new THREE.BufferAttribute(new Float32Array(info.nv), 1).setUsage(THREE.DynamicDrawUsage);
     if (!twin) this.cpAttr = cp;
     const mats = new Map<string, THREE.Material>(), hubs = new Map<string, THREE.Group>();
     for (const g of info.groups) {
-      if (!mats.has(g.material)) mats.set(g.material, twin ? this.twinMaterial(g.material, twin) : this.material(g.material));
+      if (!mats.has(g.material)) mats.set(g.material, info.materials && twin !== "ghost" ? this.skin(car, +g.material.slice(1), !twin) : twin ? this.twinMaterial(g.material, twin) : this.material(g.material));
       const geo = new THREE.BufferGeometry();
-      geo.setAttribute("position", pos); geo.setAttribute("normal", master.getAttribute("normal"));
+      geo.setAttribute("position", pos); geo.setAttribute("normal", master.getAttribute("normal")); if (car.skin) geo.setAttribute("uv", master.getAttribute("uv"));
       if (!twin) geo.setAttribute("cp", cp);
       geo.setIndex(index); geo.setDrawRange(g.start, g.count);
       const mesh = new THREE.Mesh(geo, mats.get(g.material));
       mesh.castShadow = mesh.receiveShadow = twin !== "ghost"; mesh.frustumCulled = false;
       if (g.tag === TAG.wheelsF || g.tag === TAG.wheelsR) {
-        const id = `${g.tag}${g.side}`, x = g.tag === TAG.wheelsF ? 0 : info.wheelbase;
+        const id = `${g.tag}${g.side}`, x = g.tag === TAG.wheelsF ? 0 : info.wheelbase, r = x ? info.tyre_rr ?? info.tyre_r : info.tyre_r;
         let y0 = Infinity, y1 = -Infinity;
         for (let i = g.start; i < g.start + g.count; i++) { const y = car.pos[car.index[i] * 3 + 1]; y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
-        if (!hubs.has(id)) { const steer = new THREE.Group(), spin = new THREE.Group(); steer.position.set(x, (y0 + y1) / 2, info.tyre_r); steer.add(spin); hubs.set(id, spin); root.add(steer); rig.wheels.push({ steer, spin, r: info.tyre_r, front: x === 0 }); }
-        const hub = hubs.get(id)!; mesh.position.set(-x, -hub.parent!.position.y, -info.tyre_r); hub.add(mesh);
+        if (!hubs.has(id)) { const steer = new THREE.Group(), spin = new THREE.Group(); steer.position.set(x, (y0 + y1) / 2, r); steer.add(spin); hubs.set(id, spin); root.add(steer); rig.wheels.push({ steer, spin, r, front: x === 0 }); }
+        const hub = hubs.get(id)!; mesh.position.set(-x, -hub.parent!.position.y, -r); hub.add(mesh);
       } else {
         body.add(mesh);
         if (g.material === "accent" && (g.tag === TAG.frontWing || g.tag === TAG.rearWing)) {   // the last wing element is the one that moves
@@ -215,7 +216,7 @@ export class Scene {
     const d = MAT[name];
     return new THREE.MeshPhysicalMaterial({ color: d?.color ?? (name === "accent" ? LIVERY.rivalAccent : LIVERY.rival), roughness: d?.rough ?? 0.35, metalness: d?.metal ?? 0.15, clearcoat: d ? 0 : 0.7, side: THREE.DoubleSide });
   }
-  private drop(rig: Rig | null) { if (rig) { this.world.remove(rig.root); rig.root.traverse((o) => { if (o instanceof THREE.Mesh) { o.geometry.dispose(); (o.material as THREE.Material).dispose(); } }); } }
+  private drop(rig: Rig | null) { if (rig) { this.world.remove(rig.root); rig.root.traverse((o) => { if (o instanceof THREE.Mesh) { const m = o.material as THREE.MeshStandardMaterial; o.geometry.dispose(); m.map?.dispose(); m.dispose(); } }); } }
 
   setCar(car: Car) {
     this.drop(this.rig); this.car = car; this.lastKey = ""; this.flowRun = -1;
@@ -246,13 +247,23 @@ export class Scene {
   private material(name: string) {
     const d = MAT[name] ?? { color: name === "accent" ? LIVERY.accent : LIVERY.paint, rough: 0.32, metal: 0.15 };
     const m = new THREE.MeshPhysicalMaterial({ color: d.color, roughness: d.rough, metalness: d.metal, clearcoat: MAT[name] ? 0 : 0.8, clearcoatRoughness: 0.15, fog: false, side: THREE.DoubleSide });
+    return this.painted(m);
+  }
+  /** A material of a downloaded car, with its own picture. pressure: it can also show the pressure colours. */
+  private skin(car: Car, k: number, pressure: boolean) {
+    const d = car.info.materials![k], img = car.skin!.maps[k], see = d.alpha === "BLEND";
+    const m = new THREE.MeshPhysicalMaterial({ color: new THREE.Color().setRGB(...d.color), roughness: d.rough, metalness: d.metal, fog: !pressure, side: THREE.DoubleSide, transparent: see, opacity: see ? d.opacity : 1, depthWrite: !see, alphaTest: d.alpha === "MASK" ? 0.5 : 0 });
+    if (img) { const t = new THREE.Texture(img); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; t.needsUpdate = true; m.map = t; }
+    return pressure ? this.painted(m) : m;
+  }
+  private painted(m: THREE.MeshPhysicalMaterial) {
     m.onBeforeCompile = (s) => {
       s.uniforms.cpMix = this.paint;
       s.vertexShader = s.vertexShader.replace("#include <common>", "#include <common>\nattribute float cp; varying float vCp;").replace("#include <begin_vertex>", "#include <begin_vertex>\nvCp=cp;");
       s.fragmentShader = s.fragmentShader.replace("#include <common>", `#include <common>\nvarying float vCp; uniform float cpMix;\n${cpGLSL}`)
         .replace("#include <roughnessmap_fragment>", "#include <roughnessmap_fragment>\nroughnessFactor=mix(roughnessFactor,.75,cpMix);")
         .replace("#include <metalnessmap_fragment>", "#include <metalnessmap_fragment>\nmetalnessFactor*=1.-cpMix;")
-        .replace("#include <color_fragment>", "#include <color_fragment>\ndiffuseColor.rgb=mix(diffuseColor.rgb,cpColor(vCp),cpMix);");
+        .replace("#include <color_fragment>", "#include <color_fragment>\ndiffuseColor.rgb=mix(diffuseColor.rgb,cpColor(vCp),cpMix); diffuseColor.a=mix(diffuseColor.a,1.,cpMix);");
     };
     return m;
   }
@@ -268,9 +279,11 @@ export class Scene {
     };
     const [p, t] = cams[v], half = { front: 2.3, side: 3.1, rear: 2.3, under: 3.0, top: 3.1, chase: 2, wide: 7, pair: 5.2, duo: 3.2, bend: 3.7, frontWing: 1.2, rearWing: 1.1, floor: 2.4 }[v];
     const P = new THREE.Vector3(...(p as [number, number, number])), T = new THREE.Vector3(...(t as [number, number, number]));
+    if (v === "rearWing" && this.car) { const i = this.car.info, dx = i.wheelbase + (i.rear_wing_x ?? 0.5) - 4.1; P.x += dx; T.x += dx; }
     // step back until the car fits the width of the window
     const need = half / (Math.tan((this.camera.fov * Math.PI) / 360) * this.camera.aspect), d = P.distanceTo(T);
-    P.sub(T).multiplyScalar(Math.max(1, need / d)).add(T);
+    const tall = Math.max(1, (this.car?.info.tall ?? 1) / 1.1);           // room for the arrows above a tall car
+    P.sub(T).multiplyScalar(Math.max(1, need / d) * tall).add(T);
     this.camGoal = { p: P, t: T };
     if (now) { this.camera.position.copy(this.camGoal.p); this.controls.target.copy(this.camGoal.t); this.camGoal = null; }
   }

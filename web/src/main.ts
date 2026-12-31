@@ -1,7 +1,7 @@
 // The page: one running experiment, drawn as a figure and explained underneath.
 import "katex/dist/katex.min.css";
 import "./style.css";
-import { CAMS, Figure, PAPER } from "./figure";
+import { Figure, PAPER, camsOf } from "./figure";
 import { $, Lab, get, listCars, need, type Curve } from "./lab";
 import { CP_STOPS } from "./palette";
 import type { View } from "./scene";
@@ -42,11 +42,11 @@ async function main() {
 
   let slow = 1;
   lab.on((why) => {
-    slow = 1; if (why !== "exp") return;
-    const id = lab.exp.id; document.title = `${lab.exp.name}, Aerodynamics Sim`;
+    slow = 1; if (why === "set") return;
+    const id = lab.exp.id; cams.innerHTML = camsOf(id, lab.s.car).map(([c, n]) => `<button data-c="${c}">${n}</button>`).join(""); if (why === "car") { marks(); return; }
+    document.title = `${lab.exp.name}, Aerodynamics Sim`;
     bar.querySelectorAll<HTMLElement>("a").forEach((a) => (a.dataset.e === id ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current")));
     $("#title").textContent = lab.exp.name; $("#eq").classList.toggle("pairs", id === "tunnel");
-    cams.innerHTML = CAMS[id].map(([c, n]) => `<button data-c="${c}">${n}</button>`).join("");
     $("#airName").textContent = id === "follow" ? "Wake" : "Airflow"; $("#twinBox").hidden = lab.exp.twin !== "ghost"; $("#play").classList.toggle("still", !lab.exp.duration); $("#rate [data-r='3']").hidden = id === "ride"; marks();
   });
   route(); addEventListener("hashchange", route);

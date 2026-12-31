@@ -6,9 +6,9 @@ import { TRACKS } from "../model/tracks.ts";
 import { CAR_L, duel, pressureRatio, type Rules } from "../model/wake.ts";
 import type { Flaps, Force, Frame, Spot } from "../scene.ts";
 import type { Vehicle } from "../vehicle.ts";
-import { OPEN, PARTS, aero, point, vehicle, wingFlow, type Aero, type Model } from "./aero.ts";
+import { OPEN, aero, partsOf, point, vehicle, wingFlow, type Aero, type Model } from "./aero.ts";
 import { n } from "./math.ts";
-import type { NumKey, Setup } from "./setup.ts";
+import { isF1, type NumKey, type Setup } from "./setup.ts";
 
 export interface Metric { k: string; label: string; unit: string; dp: number; good: 1 | -1 | 0; none?: string }
 export interface Sol { m: Record<string, number>; d: any }                 // m: the numbers; d: whatever the experiment needs to draw
@@ -25,7 +25,7 @@ export interface Experiment {
 }
 const q = (V: number) => 0.5 * RHO * V * V, kmh = (v: number) => `${(v * 3.6).toFixed(0)} km/h`, kgf = (N: number) => `${Math.round(N / G).toLocaleString("en-GB")} kg`;
 const clock = (t: number) => `${Math.floor(t / 60)}:${(t % 60).toFixed(2).padStart(5, "0")}`;
-export const flapsOf = (s: Setup, open = false): Flaps => ({ front: s.ff, rear: s.rf, frontOpen: open && s.wing === "both" ? OPEN.front : 0, rearOpen: open && s.wing !== "fixed" ? OPEN.rear : 0 });
+export const flapsOf = (s: Setup, open = false): Flaps => ({ front: s.ff, rear: s.rf, frontOpen: open && s.wing === "both" ? OPEN.front : 0, rearOpen: open && s.wing !== "fixed" ? (isF1(s.car) ? OPEN.rear : OPEN.single) : 0 });
 /** Arrows for the forces on the car. */
 export function forces(M: Model, a: Aero, V: number, s: Setup): Force[] {
   const wb = M.car.info.wheelbase, h = s.height / 1e3;
@@ -48,8 +48,8 @@ function straightTrack(length: number): Track {
 const tunnel: Experiment = {
   id: "tunnel", name: "Downforce", vars: ["speed"], x: "height", y: "down", twin: null, wings: "Open the wings in the tunnel",
   metrics: [{ k: "down", label: "Downforce", unit: "kg", dp: 0, good: 1 }, { k: "drag", label: "Drag", unit: "kg", dp: 0, good: -1 }, { k: "ld", label: "Downforce per drag", unit: "", dp: 2, good: 1 }, { k: "front", label: "On the front axle", unit: "%", dp: 0, good: 0 }, { k: "clA", label: "Downforce area", unit: "m²", dp: 2, good: 1 }, { k: "cdA", label: "Drag area", unit: "m²", dp: 2, good: -1 }, { k: "pow", label: "Power to push the air", unit: "kW", dp: 0, good: -1 }],
-  solve: ({ s, M }) => { const a = aero(M, s, s.wing === "fixed" ? "none" : s.wing), V = s.speed / 3.6; return { m: { down: (q(V) * a.clA) / G, drag: (q(V) * a.cdA) / G, ld: a.clA / a.cdA, front: a.front * 100, clA: a.clA, cdA: a.cdA, pow: (q(V) * a.cdA * V) / 1e3 }, d: { a, V } }; },
-  assume: ["The base forces, the pressure colours and the airflow lines come from saved 3D simulations of this car at ten ride heights and rakes. Between them the app interpolates.", "Wing angles are calculated live: the wing's own section is solved, and the change scales the 3D result. The airflow lines keep showing the wing as built, and the effect of the front flap on the floor is left out.", "The 3D grid is coarse. Downforce reads several times too low, and small steps in the curves can come from the grid."],
+  solve: ({ s, M }) => { const a = aero(M, s, s.wing === "fixed" ? "none" : s.wing), V = s.speed / 3.6; return { m: { down: (q(V) * a.clA) / G, drag: (q(V) * a.cdA) / G, ld: a.clA / a.cdA, front: a.clA > 0.05 ? a.front * 100 : NaN, clA: a.clA, cdA: a.cdA, pow: (q(V) * a.cdA * V) / 1e3 }, d: { a, V } }; },
+  assume: ["The base forces, the pressure colours and the airflow lines come from saved 3D simulations of this car at ten combinations of ride height and rake. Between them the app interpolates.", "Wing angles are calculated live: the wing's own section is solved, and the change scales the 3D result. The airflow lines keep showing the wing as built, and the effect of the front flap on the floor is left out.", "The 3D grid is coarse. Downforce reads several times too low, and small steps in the curves can come from the grid."],
   physics: ({ d, m }, { s, M }, part) => {
     const a: Aero = d.a, V: number = d.V;
     if (part === "Front wing" || part === "Rear wing") {
@@ -67,12 +67,12 @@ const tunnel: Experiment = {
         { title: "The same air must get through", text: "Air under the car is squeezed between the floor and the road. The same amount must pass every point, so where the gap is small the air has to go faster.", tex: String.raw`u\,h\,w = \text{constant}`, now: String.raw`\text{fastest under the centre line: } u = ${n(u)}\,V = ${n(u * V * 3.6, 0)}\ \text{km/h}` },
         { title: "Fast air pulls the floor down", text: "Faster air has lower pressure. The floor is the largest flat area on the car, so even a small drop in pressure makes a large force, and with little drag.", tex: String.raw`C_p = 1-\left(\frac{u}{V}\right)^2,\qquad F=\tfrac12\rho V^2\!\int(-C_p)\,dA`, now: String.raw`C_{p,\min}=${n(cp)},\qquad F_{\text{floor}} = ${n((q(V) * a.L.Floor) / G, 0)}\ \text{kg}` },
         { title: "What the diffuser does", text: "Behind the narrowest point the floor rises. The air slows back down to meet the air behind the car. A bigger exit lets more air through, so the narrow part runs faster and at lower pressure.", tex: String.raw`C_{p,\text{throat}} \approx 1-(1-C_{p,\text{exit}})\left(\frac{h_{\text{exit}}}{h_{\text{throat}}}\right)^2`, now: "" },
-        { title: "Why lower is better, until it isn't", text: "A smaller gap means faster air. But the slow layers on the floor and the road also take up part of the gap. When they meet, the flow chokes and downforce collapses. That loss is what makes a car bounce.", tex: String.raw`h_{\text{useful}} = h-\delta^*_{\text{floor}}-\delta^*_{\text{road}}`, now: String.raw`h = ${n(s.height, 0)}\ \text{mm}\quad(\text{the lowest height simulated is }45\ \text{mm})` }];
+        { title: "Why lower is better, until it isn't", text: "A smaller gap means faster air. But the slow layers on the floor and the road also take up part of the gap. When they meet, the flow chokes and downforce collapses. That loss is what makes a car bounce.", tex: String.raw`h_{\text{useful}} = h-\delta^*_{\text{floor}}-\delta^*_{\text{road}}`, now: String.raw`h = ${n(s.height, 0)}\ \text{mm}\quad(\text{the lowest height simulated is }${n(M.car.info.grid.mean[0] * 1e3, 0)}\ \text{mm})` }];
     }
     return [
       { title: "From pressure to force", text: "Air pushes on every bit of the car. Adding up all those pushes gives one force down and one force backwards. Both grow with the square of speed.", tex: String.raw`F=\tfrac12\rho V^2\,C_LA,\qquad D=\tfrac12\rho V^2\,C_DA`, now: String.raw`F=\tfrac12\times1.225\times${n(V, 1)}^2\times${n(a.clA)}=${n(q(V) * a.clA, 0)}\ \text{N}=${n(m.down, 0)}\ \text{kg}` },
-      { title: "The parts add up", text: "The tunnel measures each part on its own. Wheels and bodywork usually lift the car; the wings and floor have to overcome that.", tex: String.raw`C_LA=\sum_{\text{parts}}(C_LA)_i`, now: String.raw`${PARTS.map((p) => n(a.L[p])).join(" + ").replace(/\+ -/g, "- ")} = ${n(a.clA)}\ \text{m}^2` },
-      { title: "Balance", text: "Where the downforce acts matters as much as how much there is. Too much at the front and the rear slides first; too much at the rear and the car will not turn in. Add front flap and take off rear flap to move it forwards.", tex: String.raw`\text{front share}=\frac{F_{\text{front axle}}}{F_{\text{front axle}}+F_{\text{rear axle}}}`, now: String.raw`${n(m.front, 0)}\%\ \text{of the downforce is on the front axle}` },
+      { title: "The parts add up", text: "The tunnel measures each part on its own. Wheels and bodywork usually lift the car; the wings and floor have to overcome that.", tex: String.raw`C_LA=\sum_{\text{parts}}(C_LA)_i`, now: String.raw`${partsOf(M.key).map((p) => n(a.L[p])).join(" + ").replace(/\+ -/g, "- ")} = ${n(a.clA)}\ \text{m}^2` },
+      { title: "Balance", text: "Where the downforce acts matters as much as how much there is. Too much at the front and the rear slides first; too much at the rear and the car will not turn in. Add front flap and take off rear flap to move it forwards.", tex: String.raw`\text{front share}=\frac{F_{\text{front axle}}}{F_{\text{front axle}}+F_{\text{rear axle}}}`, now: Number.isFinite(m.front) ? String.raw`${n(m.front, 0)}\%\ \text{of the downforce is on the front axle}` : String.raw`\text{this car makes no downforce here: the air lifts it}` },
       { title: "The power it costs", text: "Power is force times speed, so the power lost to drag grows with the cube of speed. Going 10% faster takes 33% more power.", tex: String.raw`P=D\,V=\tfrac12\rho\,C_DA\,V^3`, now: String.raw`P=${n(q(V) * a.cdA, 0)}\times${n(V, 1)}=${n(m.pow, 0)}\ \text{kW}` }];
   },
 };
@@ -103,7 +103,7 @@ const ride: Experiment = {
     const d = { veh, V, y, get onset() { if (onset === undefined) { onset = NaN; const c = veh.scan(SPEEDS); for (let i = 1; i < c.length; i++) if (c[i - 1].growth <= 0 && c[i].growth > 0) { onset = 3.6 * (c[i - 1].V + ((c[i].V - c[i - 1].V) * -c[i - 1].growth) / (c[i].growth - c[i - 1].growth)); break; } } return onset; } };
     return { m: { down: (a + b) / G, hf: hf * 1e3, hr: hr * 1e3, grow: veh.growthRate(V, y), get onset() { return d.onset; } } as Record<string, number>, d };
   },
-  assume: ["Ride height and rake here are those of the parked car. The air then pulls it lower.", "Below 45 mm the tunnel has no data, so the loss of downforce close to the road is an assumed curve. The time the air takes to react is assumed too.", "The car only moves up and down and pitches. It runs on a flat road with wings closed."],
+  assume: ["Ride height and rake here are those of the parked car. The air then pulls it lower.", "Below the lowest height in the wind tunnel there is no data, so the loss of downforce close to the road is an assumed curve. The time the air takes to react is assumed too.", "Spring rates are typical values for an F1, GT or road car. The car only moves up and down and pitches. It runs on a flat road with wings closed."],
   physics: ({ d, m }, { s }) => {
     const veh: Vehicle = d.veh, p = veh.p, V: number = d.V, h = (m.hf + m.hr) / 2e3, r = (m.hr - m.hf) / 1e3, F = (x: number) => q(V) * (veh.front.at(x, r) + veh.rear.at(x, r)), kA = (F(h + 0.002) - F(h - 0.002)) / 0.004, kS = 1 / (1 / p.front.k_s + 1 / p.front.k_t) + 1 / (1 / p.rear.k_s + 1 / p.rear.k_t), tau = veh.tau(V), f = Math.sqrt(kS / s.mass) / 2 / Math.PI;
     return [
@@ -145,7 +145,8 @@ const corner: Experiment = {
 };
 
 /* ---------- 5. following ---------- */
-const rules = (key: string): Rules => (key === "2021" ? "2021" : "2022");
+/** Which published loss of downforce applies behind this car. */
+export const rules = (key: string): Rules => (key === "2021" || key === "f2004" ? "2021" : "2022");
 const follow: Experiment = {
   id: "follow", name: "Following", vars: ["gap", "radius", "length", "openAt"], x: "gap", y: "endGap", twin: "solid", wings: "Movable wings",
   metrics: [{ k: "loss", label: "Downforce lost in the corner", unit: "%", dp: 0, good: -1 }, { k: "vc", label: "Corner speed behind", unit: "km/h", dp: 1, good: 1 }, { k: "tow", label: "Drag saved at this gap", unit: "%", dp: 0, good: 1 }, { k: "startGap", label: "Gap at the start of the straight", unit: "m", dp: 1, good: -1 }, { k: "endGap", label: "Gap at the end", unit: "m", dp: 1, good: -1 }, { k: "dv", label: "Closing speed at the end", unit: "km/h", dp: 1, good: 1 }, { k: "pass", label: "Draws level after", unit: "m", dp: 0, good: -1, none: "never" }],
@@ -160,7 +161,7 @@ const follow: Experiment = {
     return { f: { V: v, forces: forces(M, a, v * Math.sqrt(1 - tow), s), flaps: flapsOf(s, open), spot: { x: x2, y: -side, psi: 0 }, twin: { spot: { x: x1, y: 0, psi: 0 }, hf: (b.s.height - b.s.rake / 2) / 1e3, hr: (b.s.height + b.s.rake / 2) / 1e3, flaps: flapsOf(b.s, b.s.wing === "both" && s.wing === "both" && x1 > s.openAt) }, wake: { x: 1.8 - (g + CAR_L) + wb / 2 + 0.6, y: -side, cdA: it.closed.cdA } },
       hud: [["Speed", kmh(v)], ["Car ahead", kmh(at(d.v1, i))], [g >= 0 ? "Gap" : "Ahead by", `${Math.abs(g).toFixed(1)} m`], ["Drag saved", `${(tow * 100).toFixed(0)}%`], ...(s.wing === "fixed" ? [] : [["Wings", open ? "open" : d.canOpen ? "closed" : "not allowed: over 1 s"] as [string, string]])] };
   },
-  assume: ["The car ahead always runs the reference setup. Yours is the one behind.", "The share of downforce lost follows published values for 2021 and 2022 cars at 10 and 20 m. Newer cars use the 2022 values.", "The width of the wake is assumed, so treat the size of the slipstream as a trend. Both cars go straight and nobody defends.", "With only the rear flap movable, it may open within one second of the car ahead. With both wings movable, both cars open theirs."],
+  assume: ["The car ahead always runs the reference setup. Yours is the one behind.", "The share of downforce lost follows published values for 2021 and 2022 cars at 10 and 20 m. The 2004 car uses the 2021 values and all others the 2022 values, because nothing is published for them.", "The width of the wake is assumed, so treat the size of the slipstream as a trend. Both cars go straight and nobody defends.", "With only the rear flap movable, it may open within one second of the car ahead. With both wings movable, both cars open theirs."],
 };
 
 /* ---------- 6. lap ---------- */

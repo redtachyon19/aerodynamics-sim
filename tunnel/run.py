@@ -66,15 +66,15 @@ def fill_crevices(phi):
 
 
 class CarRun:
-    def __init__(self, parts: list[Part], wheelbase: float, tyre_r: float, tn: Tunnel = Tunnel()):
-        self.tn, self.wb, self.R = tn, wheelbase, tyre_r
+    def __init__(self, parts: list[Part], wheelbase: float, tyre_r: float, tn: Tunnel = Tunnel(), tyre_rr: float | None = None):
+        self.tn, self.wb, self.R = tn, wheelbase, tyre_r                  # tyre_rr: rear tyre radius, if it differs
         self.parts = [p for p in parts if not p.visual]
         self.sdf = MeshSDF(tn.shape)
         self.s = Solver(D3Q19, tn.shape, tn.u, tn.u / tn.re_cell, cs=tn.cs, lo=["slip", "road"], hi=["slip", "slip"],
                         wall_u_lo=[0.0, tn.u], n_tags=tn.n_tags, sponge=int(1.2 / tn.dx), wall_cf=tn.wall_cf)
-        for tag, xc in ((WF, 0.0), (WR, wheelbase)):
+        for tag, xc, r in ((WF, 0.0, tyre_r), (WR, wheelbase, tyre_rr or tyre_r)):
             # rolling without slipping: surface speed U, moving downstream at the contact patch
-            self.s.set_wall_motion(tag, omega=tn.u / (tyre_r / tn.dx), centre=((xc + tn.x_up) / tn.dx, tyre_r / tn.dx))
+            self.s.set_wall_motion(tag, omega=tn.u / (r / tn.dx), centre=((xc + tn.x_up) / tn.dx, r / tn.dx))
         pw, tw = self._voxelize([p for p in self.parts if p.tag in (WF, WR)], None)
         # Contact patch: the wedge between a round tyre and the road closes below one cell, where
         # nothing can be resolved. Fill the lowest cell wherever the tyre is right above it.
@@ -90,8 +90,9 @@ class CarRun:
             t = v[p.f] + [self.tn.x_up, 0, 0]
             T.append(t / dx)
             tag.append(np.full(len(t), p.tag))
-            # Thin wings and endplates are grown so that they are at least ~1 cell thick.
-            off.append(np.full(len(t), 0.42 if p.thin else 0.0))
+            # Thin wings and endplates are grown so that they are at least ~1 cell thick. Below that, where a trailing
+            # edge falls on the grid can turn the circulation round and make a wing push the wrong way.
+            off.append(np.full(len(t), p.grow if p.thin else 0.0))
         return self.sdf(np.concatenate(T), np.concatenate(tag), np.concatenate(off))
 
     def geometry(self, hf, hr):

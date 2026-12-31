@@ -17,10 +17,12 @@ const WRONG = [
   "<b>The cars cannot be ranked against each other.</b> Moving a car 5 mm on the grid can change its downforce by about a fifth.",
   "<b>Balance is doubtful.</b> The 2021 car shows more than 100% of its downforce on the front axle, because its rear body lifts too much in the tunnel.",
   "<b>One point is not repeatable.</b> The 2026 car near 80 mm ride height with full rake reads far too high.",
-  "<b>Stall below 45 mm is assumed</b>, and so is the time the air takes to react when the car bounces.",
+  "<b>The downloaded cars are sealed.</b> No air flows through their radiators, brakes or engine bays. Their mass and power are approximate published figures, their grip and springs are assumed, and their wing angles use a typical wing section.",
+  "<b>The Aventador's rear wing reads slightly wrong.</b> The tunnel gives it a little lift at nearly every height. Changing its angle moves the force the right way, but by too little. The Ferrari 296's body lift also jumps between nearby heights, and the Urus lifts far more than a real SUV would.",
+  "<b>Stall below the lowest height tested is assumed</b>, and so is the time the air takes to react when the car bounces.",
 ];
 export const accuracy = () => `<form method="dialog"><h2>Accuracy and limits</h2><button aria-label="Close">Close</button></form>
 <p>Each solver is compared with something it did not produce. This shows the equations are solved correctly. It does not show that they describe a particular real car.</p>
 <table><thead><tr><th>Part</th><th>Compared with</th><th>Result</th></tr></thead><tbody>${CHECKS.map((r) => `<tr>${r.map((c) => `<td>${rich(c)}</td>`).join("")}</tr>`).join("")}</tbody></table>
 <h3>Known to be wrong</h3><ul>${WRONG.map((t) => `<li>${t}</li>`).join("")}</ul>
-<p class="fine">Personal educational project, not affiliated with any team or Formula 1. The cars are generic shapes made for this simulator and none of the numbers are real team data.</p>`;
+<p class="fine">Personal educational project, not affiliated with any team, car maker or Formula 1. The cars named by rules are generic shapes made for this simulator. The others are simplified 3D models: Ferrari 296 GT3 by MattDoesBlender (CC BY-NC-SA 4.0) and Lamborghini Urus SE by Ddiaz Design (CC BY 4.0), both changed for this project. The makers of the W17, F2004 and Aventador models are not named in their files. None of the numbers are real team data.</p>`;

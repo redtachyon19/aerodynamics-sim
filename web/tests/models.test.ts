@@ -1,7 +1,7 @@
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import type { Car } from "../src/data.ts";
 import { aero, model, point, vehicle } from "../src/sim/aero.ts";
-import { DEFAULT } from "../src/sim/setup.ts";
+import { DEFAULT, asBuilt, hasWing, movable, range } from "../src/sim/setup.ts";
 // Every model against an exact answer, a conservation law or a published value. Run: npm test
 import assert from "node:assert/strict";
 import { test } from "node:test";
@@ -86,6 +86,22 @@ test("shared car: parts add up, and the wings act the right way", () => {
     for (let i = 1; i < f.length; i++) assert.ok(f[i].clA > f[i - 1].clA && f[i].cdA > f[i - 1].cdA, `${k}: more flap, more downforce and drag`);
     assert.ok(axle({ ff: 5 }) > axle({}) && axle({ rf: 5 }) < axle({}), "front flap loads the front axle, rear flap unloads it");
     const c = point(m, { ...s, wing: "rear" }).cut, d = point(m, { ...s, wing: "both" }).cut; console.log(`   ${k}: opening removes ${(c * 100).toFixed(0)}% (rear) or ${(d * 100).toFixed(0)}% (both) of drag`); assert.ok(c > 0.05 && c < 0.25 && d > c);
+  }
+});
+
+test("cars from downloaded models: parts add up, controls stay inside the tunnel's heights, and only real wings do anything", () => {
+  for (const k of ["w17", "f2004", "gt3", "svj", "urus"].filter((k) => existsSync(new URL(`../public/data/${k}/car.json`, import.meta.url)))) {
+    const m = load(k), { info } = m.car, s = asBuilt(k), g = info.grid, h = range(k, "height");
+    for (const r of info.runs) { const a = aero(m, { ...s, height: g.mean[r.i] * 1e3, rake: g.rake[r.j] * 1e3 }); assert.ok(Math.abs(a.clA - r.CzS) < 1e-3 && Math.abs(a.cdA - r.CxS) < 1e-3 && Math.abs(a.front * a.clA - r.CzS_front) < 1e-3, k); }
+    assert.ok(h.min >= g.mean[0] * 1e3 - 0.51 && h.max <= g.mean[g.mean.length - 1] * 1e3 + 0.51);
+    for (const x of ["height", "rake", "mass", "power", "mu"] as const) { const v = range(k, x); assert.ok(s[x] >= v.min && s[x] <= v.max, `${k} ${x}`); }
+    const L = (q: object) => aero(m, { ...s, ...q }).L, up = range(k, "rf");
+    for (const [w, c, name] of [["front", "ff", "Front wing"], ["rear", "rf", "Rear wing"]] as const) {
+      if (!hasWing(k, w)) { assert.equal(L({})[name], 0); assert.equal(L({ [c]: 5 })[name], 0); continue; }
+      const was = L({})[name]; for (const x of [up.min, -5, 5, up.max]) assert.ok((L({ [c]: x })[name] - was) * x > 0, `${k}: ${name} at ${x} degrees`);
+    }
+    if (!hasWing(k, "rear")) assert.equal(movable(k, "both"), "fixed"); else assert.ok(point(m, { ...s, wing: "rear" }).cut > 0, `${k}: opening the wing saves drag`);
+    console.log(`   ${k}: downforce ${aero(m, s).clA.toFixed(2)} m2, drag ${aero(m, s).cdA.toFixed(2)} m2 as built`);
   }
 });
 

@@ -3,6 +3,7 @@ import { $, fmtN, type Lab } from "./lab";
 import { BG, INK, PURPLE, RED, SOFT } from "./palette";
 import { Scene, type Flaps, type Frame, type View } from "./scene";
 import { flapsOf } from "./sim/experiments";
+import { hasWing } from "./sim/setup";
 import type { Kind, Live } from "./sim/theory";
 
 export interface Look { bg: string; ink: string; soft: string; colors: Record<Kind, string> }
@@ -15,6 +16,8 @@ export const CAMS: Record<string, [View, string][]> = {
   follow: [["pair", "Both cars"], ["chase", "Chase"], ["front", "Front"], ["side", "Side"]],
   lap: [["chase", "Chase"], ["front", "Front"], ["side", "Side"], ["wide", "Wide"]],
 };
+/** Views of this car: no close-up of a wing it does not have. */
+export const camsOf = (id: string, car: string) => CAMS[id].filter(([c]) => (c !== "frontWing" || hasWing(car, "front")) && (c !== "rearWing" || hasWing(car, "rear")));
 const NICE = [0.5, 1, 2, 5, 10, 15, 20, 25, 30, 40, 50, 100].map((k) => k * 1e3), sub = (s: string) => { const [a, b] = s.split("_"); return `<tspan font-style="italic">${a}</tspan>${b ? `<tspan dx="1" dy="4" font-size=".78em">${b}</tspan><tspan dy="-4">&#8203;</tspan>` : ""}`; };
 export class Figure {
   sc: Scene; hot = ""; cam: View = "front"; pressure = true; air = true; arrows = true; twin = true;
@@ -22,7 +25,7 @@ export class Figure {
   constructor(private lab: Lab, public box: HTMLElement) {
     box.insertAdjacentHTML("afterbegin", `<canvas></canvas><svg class="vec" aria-hidden="true"></svg>`);
     const cv = $<HTMLCanvasElement>("canvas", box); this.sc = new Scene(cv); this.svg = $<SVGSVGElement>("svg", box); this.sc.showArrows = false;
-    lab.on((w) => { if (w === "exp") { this.aimed = ""; this.cam = CAMS[lab.exp.id][0][0]; this.pressure = ["tunnel", "ride"].includes(lab.exp.id); this.air = ["tunnel", "follow"].includes(lab.exp.id); } this.scale(); });
+    lab.on((w) => { if (w === "exp") { this.aimed = ""; this.cam = CAMS[lab.exp.id][0][0]; this.pressure = ["tunnel", "ride"].includes(lab.exp.id); this.air = ["tunnel", "follow"].includes(lab.exp.id); } else if (w === "car") { this.aimed = ""; if (!camsOf(lab.exp.id, lab.s.car).some(([c]) => c === this.cam)) this.cam = CAMS[lab.exp.id][0][0]; } this.scale(); });
     new ResizeObserver(() => { this.sc.resize(); this.aimed = ""; }).observe(box);
   }
   view(c: View) { this.cam = c; this.aimed = ""; }
@@ -55,7 +58,7 @@ export class Figure {
     this.svg.setAttribute("viewBox", `0 0 ${w} ${h}`);
     const P = (x: number, y: number, z: number): [number, number] => { const p = sc.at(x, y, z); return [p.x, p.y]; };
     const oth = sc.other();
-    if (oth) { const q = sc.at(oth[0] + 1.8, oth[1], 1.25); if (q.ok && q.x > 0 && q.x < w && q.y > 0 && q.y < h - 34) lab.push({ x: q.x, y: q.y - 6, h: 20, a: "middle", t: id === "follow" ? "Car ahead" : "Ghost", c: L.soft, id: "", up: false, ax: 0, ay: 0 }); }
+    if (oth) { const q = sc.at(oth[0] + 1.8, oth[1], Math.max(1.25, (this.lab.sides[1].M.car.info.tall ?? 0) + 0.15)); if (q.ok && q.x > 0 && q.x < w && q.y > 0 && q.y < h - 34) lab.push({ x: q.x, y: q.y - 6, h: 20, a: "middle", t: id === "follow" ? "Car ahead" : "Ghost", c: L.soft, id: "", up: false, ax: 0, ay: 0 }); }
     const vecs = this.arrows ? this.lab.vectors(l).filter((v) => this.cam === "frontWing" ? v.id === "Front wing" : this.cam === "rearWing" ? v.id === "Rear wing" : still || (v.id !== "W" && v.id !== "N")) : []; this.ids = new Set(vecs.map((v) => v.id));
     for (const v of vecs) {
       const len = ((id === "ride" ? 0.75 : still ? 1.35 : 2.7) * v.N) / this.full, c = L.colors[v.kind], dim = this.lit(v.id, v.kind) ? 1 : 0.25, down = v.dir[2] === -1, B = v.at, E: [number, number, number] = [B[0] + v.dir[0] * len, B[1] + v.dir[1] * len, B[2] + v.dir[2] * len];

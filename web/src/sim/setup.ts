@@ -1,4 +1,5 @@
 // One setup describes the car and the test. Every experiment reads the same one.
+import type { CarInfo } from "../data.ts";
 export interface Setup {
   car: string; height: number; rake: number; ff: number; rf: number; wing: "fixed" | "rear" | "both";
   mass: number; power: number; mu: number; stiff: number; damp: number; corr: number;
@@ -31,3 +32,22 @@ export const VARS: Var[] = [
 ];
 export const VAR = Object.fromEntries(VARS.map((x) => [x.id, x])) as Record<NumKey, Var>;
 export const CAR_VARS: NumKey[] = ["height", "rake", "ff", "rf"], CHASSIS: NumKey[] = ["mass", "power", "mu", "stiff", "damp"];
+
+/* ---------- what each car starts from, and how far its controls go ---------- */
+interface Own { base: Partial<Setup>; ends: Partial<Record<NumKey, [number, number]>>; front: boolean; rear: boolean; f1: boolean }
+const cars = new Map<string, Own>(), F1: Own = { base: {}, ends: {}, front: true, rear: true, f1: true };
+const own = (car: string) => cars.get(car) ?? F1;
+/** Take a car's own numbers from its data file. Heights stop where the wind tunnel stopped. */
+export function adopt(i: CarInfo) {
+  const g = i.grid.mean, ends: Own["ends"] = { height: [Math.round(g[0] * 1e3), Math.round(g[g.length - 1] * 1e3)] }, near = (x: number) => Math.round(x / 50) * 50, f1 = !i.kind || i.kind === "f1";
+  if (i.spec) { ends.mass = [near(i.spec.mass * 0.8), near(i.spec.mass * 1.35)]; ends.power = [near(i.spec.power * 0.5), near(i.spec.power * 1.25)]; }
+  if (!f1) ends.rf = [-10, 8];                                            // one element, which stalls sooner than a wing with a flap
+  cars.set(i.key, { base: i.spec ?? {}, ends, front: i.wings?.front ?? true, rear: i.wings?.rear ?? true, f1 });
+}
+/** The car as built. */
+export const asBuilt = (car: string): Setup => ({ ...DEFAULT, ...own(car).base, car });
+export const range = (car: string, k: NumKey): Var => { const e = own(car).ends[k]; return e ? { ...VAR[k], min: e[0], max: e[1] } : VAR[k]; };
+export const hasWing = (car: string, w: "front" | "rear") => own(car)[w];
+export const isF1 = (car: string) => own(car).f1;
+/** The nearest thing this car can do: no wing, nothing to open. */
+export const movable = (car: string, w: Setup["wing"]): Setup["wing"] => (!own(car).rear ? "fixed" : w === "both" && !own(car).front ? "rear" : w);

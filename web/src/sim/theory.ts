@@ -5,10 +5,10 @@ import { CAR, G, RHO } from "../model/constants.ts";
 import { grip, load } from "../model/corner.ts";
 import { thrust, topSpeed, type StraightCar } from "../model/straight.ts";
 import { SIGMA0, SPREAD, depth, pressureRatio, sigma } from "../model/wake.ts";
-import { PARTS, wingFlow, type Aero, type Model, type Part, type Wing, type WingFlow } from "./aero.ts";
+import { partsOf, wingFlow, type Aero, type Model, type Part, type Wing, type WingFlow } from "./aero.ts";
 import type { Experiment, Sol } from "./experiments.ts";
 import { n } from "./math.ts";
-import type { Setup } from "./setup.ts";
+import { hasWing, type Setup } from "./setup.ts";
 import * as T from "./theoryText.ts";
 
 /** What the car is doing at this moment. ax, ay in m/s2; Fx, Fy: tyre forces in N; tow: share of drag saved by the slipstream; az: vertical acceleration; hit: force of the floor striking the road. */
@@ -86,10 +86,11 @@ export function topics(e: Experiment, l: Live): Topic[] {
   const floor: Topic = { id: "floor", name: "Floor", idea: T.floor.idea, steps: floorSteps, race: T.floor.race, limits: [T.floor.limits[0], "The derivation uses a one-dimensional channel, which is optimistic. The force on the car comes from the 3D tunnel, which reads too low because its grid is coarse.", ...T.floor.limits.slice(2)] };
   const w = (id: Wing, name: Part): Topic => ({ id, name, idea: T.wings.idea, steps: wingSteps(id, name), race: T.wings.race, limits: T.wings.limits.slice(0, 4) });
   const one = (name: string, t: T.Text, steps: Step[]): Topic => ({ id: e.id, name, idea: t.idea, steps, race: t.race, limits: e.assume });
+  const has = (t: Topic) => (t.id !== "front" && t.id !== "rear") || hasWing(l.s.car, t.id as Wing);
   switch (e.id) {
-    case "tunnel": return [{ id: "car", name: "Whole car", idea: IDEA.car, steps: own(), race: IDEA.carRace, limits: e.assume }, w("front", "Front wing"), floor, w("rear", "Rear wing")];
+    case "tunnel": return [{ id: "car", name: "Whole car", idea: IDEA.car, steps: own(), race: IDEA.carRace, limits: e.assume }, w("front", "Front wing"), floor, w("rear", "Rear wing")].filter(has);
     case "ride": return [{ id: "ride", name: "Bouncing", idea: IDEA.ride, steps: own(), race: IDEA.rideRace, limits: e.assume }, floor];
-    case "straight": return [one("Drag and speed", T.straight, straightSteps), w("rear", "Rear wing")];
+    case "straight": return [one("Drag and speed", T.straight, straightSteps), w("rear", "Rear wing")].filter(has);
     case "corner": return [one("Grip", T.corner, cornerSteps)];
     case "follow": return [one("Wake", T.follow, followSteps)];
     default: return [one("Lap", T.lap, lapSteps)];
@@ -104,7 +105,7 @@ const SYM: Record<Part, string> = { "Front wing": "F_{fw}", Floor: "F_{fl}", Bod
 export const LAW: Record<string, string> = { tunnel: String.raw`F=\tfrac12\rho V^2\sum C_LA_i`, ride: String.raw`m\ddot z=N+B-mg-F(h)`, straight: String.raw`m\dot v=T-D-R`, corner: String.raw`\frac{mv^2}{R}=\mu(mg+F)`, follow: String.raw`m\dot v=T-\eta D-R`, lap: String.raw`F_x^2+F_y^2\le(\mu N)^2` };
 export function balance(id: string, l: Live): Row[] {
   const Q = q(l.V), W = l.s.mass * G, clean = 1 - l.dirty, t = (id: string, sym: string, name: string, N: number, kind: Kind, sign?: Term["sign"], unit?: string, dp?: number): Term => ({ id, sym, name, N, kind, sign, unit, dp });
-  const parts = PARTS.map((p, i) => t(p, SYM[p], p, Q * l.a.L[p] * clean, "down", i ? "+" : undefined)), F = Q * l.a.clA * clean, D = Q * l.a.cdA * (1 - l.tow), R = CAR.crr * (W + F);
+  const PARTS = partsOf(l.M.key), parts = PARTS.map((p, i) => t(p, SYM[p], p, Q * l.a.L[p] * clean, "down", i ? "+" : undefined)), F = Q * l.a.clA * clean, D = Q * l.a.cdA * (1 - l.tow), R = CAR.crr * (W + F);
   if (id === "tunnel") {
     const law = (id: string, sym: string, name: string, N: number, A: number, S: string, kind: Kind): Row => ({ left: t(id, sym, name, N, kind), right: [t("q", String.raw`\tfrac12\rho V^2`, "Pressure of the moving air", Q, "sum", undefined, "Pa"), t(`${id}A`, S, `${name} area`, A, kind, "×", "m²", 2)] });
     return [law("F", "F", "Downforce", F, l.a.clA, "C_LA", "down"), { left: t("F", "F", "Downforce", F, "down"), right: parts }, law("D", "D", "Drag", D, l.a.cdA, "C_DA", "drag"), { left: t("D", "D", "Drag", D, "drag"), right: PARTS.map((p, i) => t(`D${p}`, SYM[p].replace("F", "D"), p, Q * l.a.D[p], "drag", i ? "+" : undefined)) }];

@@ -5,9 +5,9 @@ import { CAR, G, RHO } from "./model/constants";
 import { cornerSpeed, grip, load } from "./model/corner";
 import { resist, thrust } from "./model/straight";
 import { downforceLoss, pressureRatio } from "./model/wake";
-import { PARTS, aero, model, type Aero, type Model } from "./sim/aero";
-import { EXPERIMENTS, floorLine, type Experiment, type Side, type Sol } from "./sim/experiments";
-import { CAR_VARS, CHASSIS, DEFAULT, VAR, type NumKey, type Setup } from "./sim/setup";
+import { aero, model, partsOf, type Aero, type Model } from "./sim/aero";
+import { EXPERIMENTS, floorLine, rules, type Experiment, type Side, type Sol } from "./sim/experiments";
+import { CAR_VARS, CHASSIS, DEFAULT, VAR, asBuilt, isF1, movable, range, type NumKey, type Setup } from "./sim/setup";
 import type { Kind, Live } from "./sim/theory";
 import { FF, FR, UF, UR, VZ } from "./vehicle";
 
@@ -27,33 +27,42 @@ export interface Graph { id: string; title: string; xlab: string; ylab: string; 
 
 /** Belongs to the test, not to the car: always the same for the ghost. */
 export const COND: NumKey[] = ["speed", "radius", "gap", "length", "v0", "openAt", "track"];
-/** What an experiment starts from, where that differs from the car as built. The bouncing car is its own setup; the rest share one. */
+/** What an experiment starts from, where that differs from the car as built. The bouncing car is its own setup; the rest share one. GT and road cars always start as built. */
 const OWN: Record<string, Partial<Setup>> = { ride: { height: 60, rake: 10, stiff: 1.5, damp: 0.2, corr: 3.5, speed: 300 }, straight: { wing: "both" }, lap: { wing: "both" } };
 export type GhostKind = "saved" | "bare";
 export const show = (k: NumKey, v: number) => `${v < 0 ? "−" : ""}${Math.abs(v).toFixed(VAR[k].step < 0.1 ? 2 : VAR[k].step < 1 ? 1 : 0)}`;
 /** A setup in words: the car, then whatever differs from the car as built. */
 export function describe(q: Setup): string {
-  const d = [...CAR_VARS, ...CHASSIS, "corr" as const].filter((k) => q[k] !== DEFAULT[k]).map((k) => `${VAR[k].label.toLowerCase()} ${show(k, q[k])}${VAR[k].unit === "°" ? "°" : ` ${VAR[k].unit}`}`);
+  const d = [...CAR_VARS, ...CHASSIS, "corr" as const].filter((k) => q[k] !== asBuilt(q.car)[k]).map((k) => `${VAR[k].label.toLowerCase()} ${show(k, q[k])}${VAR[k].unit === "°" ? "°" : ` ${VAR[k].unit}`}`);
   if (q.wing !== "fixed") d.push(q.wing === "rear" ? "rear wing opens" : "both wings open");
   return `${CARS[q.car] ?? q.car}, ${d.length ? d.slice(0, 2).join(", ") + (d.length > 2 ? ` and ${d.length - 2} more` : "") : "as built"}`;
 }
 
+/** What changed: the experiment, the car, or any other control. */
+export type Why = "exp" | "car" | "set";
 export class Lab {
   s: Setup = { ...DEFAULT }; saved: Setup = { ...DEFAULT }; exp!: Experiment; now!: Sol; was!: Sol; hud: [string, string][] = [];
   t = 0; playing = true; rate = 1; y = new Float64Array(10) as Float64Array; trail: { t: number; hf: number; hr: number; F: number }[] = []; private acc = 0;
-  private subs: ((why: "exp" | "set") => void)[] = []; private cache = new Map<string, any>();
+  private subs: ((why: Why) => void)[] = []; private cache = new Map<string, any>();
   private slots: { ride?: Setup; main?: Setup } = {}; private wings: Record<string, Setup["wing"]> = {}; private kinds: Record<string, GhostKind> = { corner: "bare", lap: "bare" };
-  on(f: (why: "exp" | "set") => void) { this.subs.push(f); }
+  on(f: (why: Why) => void) { this.subs.push(f); }
   private slot(id: string): "ride" | "main" { return id === "ride" ? "ride" : "main"; }
-  start(id: string): Setup { return { ...DEFAULT, car: this.s.car, ...OWN[id] }; }
+  start(id: string, car = this.s.car): Setup { const b = asBuilt(car), f1 = isF1(car); return { ...b, ...(f1 ? OWN[id] : {}), wing: f1 ? movable(car, OWN[id]?.wing ?? "fixed") : "fixed" }; }
+  /** The same setup on another car: what was never touched takes the new car's value, the rest is kept within its range. */
+  private fit(q: Setup, id: string, car: string): Setup {
+    const a = this.start(id, q.car), b = this.start(id, car), r: Setup = { ...q, car, wing: q.wing === a.wing ? b.wing : movable(car, q.wing) };
+    for (const k of [...CAR_VARS, ...CHASSIS, "corr", "speed"] as NumKey[]) { const v = range(car, k); r[k] = q[k] === a[k] ? b[k] : Math.min(v.max, Math.max(v.min, q[k])); }
+    return r;
+  }
   pick(id: string) {
     if (this.exp) { this.slots[this.slot(this.exp.id)] = this.s; this.wings[this.exp.id] = this.s.wing; }
-    this.s = { ...(this.slots[this.slot(id)] ?? this.start(id)), car: this.s.car, wing: this.wings[id] ?? OWN[id]?.wing ?? "fixed" };
+    const car = this.s.car, q = this.slots[this.slot(id)];
+    this.s = { ...(q ? this.fit(q, id, car) : this.start(id)), wing: movable(car, this.wings[id] ?? this.start(id).wing) };
     this.exp = EXPERIMENTS.find((e) => e.id === id)!; this.rate = id === "ride" ? 0.5 : 1; this.update("exp"); this.restart();
   }
   set<K extends keyof Setup>(k: K, v: Setup[K]) { this.s = { ...this.s, [k]: v }; this.update("set"); }
   private wanted = "";
-  async car(k: string) { this.wanted = k; await need(k); if (this.wanted === k) this.set("car", k); }         // another car may have been picked while this one loaded
+  async car(k: string) { this.wanted = k; await need(k); if (this.wanted !== k || this.s.car === k) return; this.s = this.fit(this.s, this.exp.id, k); this.wings = {}; this.update("car"); if (this.exp.id === "ride") this.restart(); }         // another car may have been picked while this one loaded
   /** Back to the setup this experiment starts from. The choice of car stays. */
   reset() { this.s = this.start(this.exp.id); this.update("set"); this.restart(); }
   restart() { this.t = 0; this.acc = 0; this.playing = true; this.trail = []; if (this.exp.id === "ride" && this.now.d.y) { this.y = Float64Array.from(this.now.d.y); this.kick(); } }
@@ -67,7 +76,7 @@ export class Lab {
   saveGhost() { this.saved = { ...this.s }; if (this.kindFree) this.kinds[this.exp.id] = "saved"; this.update("set"); }
   get ghost(): Setup { return this.kind === "bare" ? { ...this.s, corr: 0 } : ({ ...this.saved, ...Object.fromEntries(COND.map((k) => [k, this.s[k]])) } as Setup); }
   get sides(): [Side, Side] { const g = this.ghost; return [{ s: this.s, M: get(this.s.car) }, { s: g, M: get(g.car) }]; }
-  private update(why: "exp" | "set") {
+  private update(why: Why) {
     const [A, B] = this.sides; this.now = this.exp.solve(A, B); this.was = this.exp.solve(B, B); this.cache.clear();
     if (this.exp.id === "ride" && this.now.d.y && !Number.isFinite(this.y[0])) this.y = Float64Array.from(this.now.d.y);
     this.subs.forEach((f) => f(why));
@@ -96,7 +105,7 @@ export class Lab {
     } else {
       if (f.flaps && (f.flaps.rearOpen || f.flaps.frontOpen)) l.open = s.wing as "rear" | "both";
       l.a = l.open === "none" ? aero(M, s) : aero(M, s, l.open);
-      if (id === "follow") { const gap = f.twin ? f.spot.x - f.twin.spot.x : 0; l.gap = -gap - 5.5; if (l.gap > 0) { l.tow = 1 - pressureRatio(l.gap, now.d.it.closed.cdA); l.dirty = downforceLoss(l.gap, this.ghost.car === "2021" ? "2021" : "2022"); } }
+      if (id === "follow") { const gap = f.twin ? f.spot.x - f.twin.spot.x : 0; l.gap = -gap - 5.5; if (l.gap > 0) { l.tow = 1 - pressureRatio(l.gap, now.d.it.closed.cdA); l.dirty = downforceLoss(l.gap, rules(this.ghost.car)); } }
       const D = Q(V) * l.a.cdA * (1 - l.tow), F = Q(V) * l.a.clA * (1 - l.dirty), R = CAR.crr * (W + F);
       if (id === "corner") { l.Fy = (s.mass * V * V) / s.radius; l.Fx = D + R; }
       else if (id === "lap") { const L = now.d.L, i = this.lapIndex(); l.ax = L.gLong[i] * G; l.Fx = s.mass * l.ax + D + R; l.Fy = L.gLat[i] * s.mass * G; }
@@ -107,14 +116,14 @@ export class Lab {
   lapIndex(z = this.now) { const t: number[] = z.d.L.t, T = this.t % z.d.L.time; let a = 0, b = t.length - 1; while (b - a > 1) { const m = (a + b) >> 1; if (t[m] <= T) a = m; else b = m; } return a % z.d.T.x.length; }
   /** The arrows. Ids match the terms of balance(). */
   vectors(l: Live): Vec[] {
-    const id = this.exp.id, wb = l.M.car.info.wheelbase, q = Q(l.V), W = l.s.mass * G, a: Aero = l.a, cg = l.M.car.info.vehicle.a;
-    const D: Vec = { id: "D", sym: "D", N: q * a.cdA * (1 - l.tow), kind: "drag", at: [wb + 0.85, 0, 0.62], dir: [1, 0, 0] };
+    const id = this.exp.id, wb = l.M.car.info.wheelbase, q = Q(l.V), W = l.s.mass * G, a: Aero = l.a, info = l.M.car.info, cg = info.vehicle.a, roof = Math.max(1, (info.tall ?? 0) + 0.04), closed = !isF1(l.M.key);
+    const D: Vec = { id: "D", sym: "D", N: q * a.cdA * (1 - l.tow), kind: "drag", at: [info.tail ? info.tail + 0.08 : wb + 0.85, 0, 0.62], dir: [1, 0, 0] };
     if (id === "tunnel") {
-      const X: Record<string, [number, number]> = { "Front wing": [-0.87, 0.34], Wheels: [0, 0.74], Body: [1.25, 0.72], Floor: [2.35, 0.98], "Rear wing": [wb + 0.5, 1.02] }, S: Record<string, string> = { "Front wing": "F_fw", Wheels: "F_wh", Body: "F_b", Floor: "F_fl", "Rear wing": "F_rw" };
-      return [...PARTS.map((p): Vec => ({ id: p, sym: S[p], N: q * a.L[p], kind: "down", at: [X[p][0], 0, X[p][1]], dir: [0, 0, -1] })), D];
+      const X: Record<string, [number, number]> = { "Front wing": [-0.87, 0.34], Wheels: [0, closed ? roof * 0.8 : 0.74], Body: [closed ? 0.95 : 1.25, closed ? roof : 0.72], Floor: [closed ? 2.0 : 2.35, closed ? roof : 0.98], "Rear wing": [wb + (info.rear_wing_x ?? 0.5), Math.max(1.02, closed ? roof : 0)] }, S: Record<string, string> = { "Front wing": "F_fw", Wheels: "F_wh", Body: "F_b", Floor: "F_fl", "Rear wing": "F_rw" };
+      return [...partsOf(l.M.key).map((p): Vec => ({ id: p, sym: S[p], N: q * a.L[p], kind: "down", at: [X[p][0], 0, X[p][1]], dir: [0, 0, -1] })), D];
     }
-    const F = id === "ride" ? l.Fair : q * a.clA * (1 - l.dirty), front = Math.min(1, Math.max(0, a.front)), N = W + F + (id === "ride" ? l.s.mass * l.az - l.hit : 0), Nf = (W * (wb - cg)) / wb + F * front + (id === "ride" ? ((l.s.mass * l.az - l.hit) * (wb - cg)) / wb : 0);
-    const base: Vec[] = [{ id: "F", sym: "F", N: F, kind: "down", at: [Math.max(0.9, (1 - front) * wb), 0, 1.0], dir: [0, 0, -1] }];
+    const F = id === "ride" ? l.Fair : q * a.clA * (1 - l.dirty), front = Number.isFinite(a.front) ? a.front : 0.5, N = W + F + (id === "ride" ? l.s.mass * l.az - l.hit : 0), Nf = (W * (wb - cg)) / wb + F * front + (id === "ride" ? ((l.s.mass * l.az - l.hit) * (wb - cg)) / wb : 0);
+    const base: Vec[] = [{ id: "F", sym: "F", N: F, kind: "down", at: [Math.min(wb, Math.max(0.9, (1 - front) * wb)), 0, roof], dir: [0, 0, -1] }];
     const v: Vec[] = [{ id: "W", sym: "mg", N: W, kind: "weight", at: [cg, 0, 0.3], dir: [0, 0, 1] }, { id: "N", sym: "N_f", N: Nf, kind: "tyre", at: [0, 0, 0], dir: [0, 0, 1] }, { id: "N", sym: "N_r", N: N - Nf, kind: "tyre", at: [wb, 0, 0], dir: [0, 0, 1] }];
     if (id === "ride") return [...base, ...v, ...(l.hit > 20 ? [{ id: "B", sym: "B", N: l.hit, kind: "drive" as Kind, at: [0.95, 0, 0] as [number, number, number], dir: [0, 0, 1] as [number, number, number] }] : [])];
     const T: Vec = { id: "T", sym: l.Fx < 0 ? "F_x" : id === "lap" ? "F_x" : "T", N: Math.abs(l.Fx), kind: "drive", at: l.Fx < 0 ? [wb + 0.45, 0, 0.12] : [wb - 0.42, 0, 0.12], dir: [l.Fx < 0 ? 1 : -1, 0, 0] };
@@ -129,19 +138,19 @@ export class Lab {
     const { s, now } = this, a = l.a, span = (x0: number, x1: number, n = 60) => Array.from({ length: n + 1 }, (_, i) => x0 + ((x1 - x0) * i) / n), M = l.M;
     switch (this.exp.id) {
       case "tunnel": {
-        const fl = this.memo("fl", () => floorLine(M, s)), V = span(0, 350), H = this.memo("h", () => { const x = span(45, 135, 30); return { x, y: x.map((h) => aero(M, { ...s, height: h }, l.open).clA) }; }), kN = (A: number) => V.map((v) => (Q(v / 3.6) * A) / 1e3);
+        const fl = this.memo("fl", () => floorLine(M, s)), V = span(0, 350), H = this.memo("h", () => { const v = range(s.car, "height"), x = span(v.min, v.max, 30); return { x, y: x.map((h) => aero(M, { ...s, height: h }, l.open).clA) }; }), kN = (A: number) => V.map((v) => (Q(v / 3.6) * A) / 1e3);
         return [{ id: "v2", law: true, title: "Force against speed", xlab: "speed, km/h", ylab: "kN", x: [0, 350], curves: [{ x: V, y: kN(a.clA), kind: "down", label: "downforce F" }, { x: V, y: kN(a.cdA), kind: "drag", label: "drag D" }], dots: [{ x: s.speed, y: (Q(l.V) * a.clA) / 1e3, kind: "down" }, { x: s.speed, y: (Q(l.V) * a.cdA) / 1e3, kind: "drag" }] },
           { id: "cp", title: "Pressure on the road under the centre line", xlab: "metres behind the front axle", ylab: "Cp", x: [fl.x[0], fl.x[fl.x.length - 1]], curves: [{ ...fl, kind: "main", label: "Cp" }] },
-          { id: "h", title: "Downforce against ride height", xlab: "ride height, mm", ylab: "F, kN", x: [45, 135], curves: [{ x: H.x, y: H.y.map((A) => (A * Q(l.V)) / 1e3), kind: "down" }], dots: [{ x: s.height, y: (Q(l.V) * a.clA) / 1e3, kind: "down" }] }];
+          { id: "h", title: "Downforce against ride height", xlab: "ride height, mm", ylab: "F, kN", x: [H.x[0], H.x[H.x.length - 1]], curves: [{ x: H.x, y: H.y.map((A) => (A * Q(l.V)) / 1e3), kind: "down" }], dots: [{ x: s.height, y: (Q(l.V) * a.clA) / 1e3, kind: "down" }] }];
       }
       case "ride": {
-        const v = now.d.veh, V = s.speed / 3.6, C = this.memo("F", () => { const x = span(5, 90, 50); return { x, y: x.map((h) => { const [f, r] = v.loads(V, (h - now.m.hr / 2 + now.m.hf / 2) / 1e3, (h + now.m.hr / 2 - now.m.hf / 2) / 1e3); return (f + r) / 1e3; }) }; }), T = this.trail, tt = T.map((p) => p.t - this.t), hm = (p: { hf: number; hr: number }) => (p.hf + p.hr) * 500;
-        return [{ id: "loop", law: true, title: "Downforce, and the path the car takes", xlab: "ride height, mm", ylab: "kN", x: [5, 90], y: [0.55 * Math.min(...C.y), 1.12 * Math.max(...C.y, ...T.map((p) => p.F / 1e3))], curves: [{ ...C, kind: "down", label: "steady F(h)" }, { x: T.slice(-70).map(hm), y: T.slice(-70).map((p) => p.F / 1e3), kind: "main" }], dots: [{ x: (l.hf + l.hr) * 500, y: l.Fair / 1e3, kind: "main" }] },
+        const v = now.d.veh, V = s.speed / 3.6, top = Math.max(90, Math.ceil((s.height * 1.3) / 10) * 10), C = this.memo("F", () => { const x = span(top / 18, top, 50); return { x, y: x.map((h) => { const [f, r] = v.loads(V, (h - now.m.hr / 2 + now.m.hf / 2) / 1e3, (h + now.m.hr / 2 - now.m.hf / 2) / 1e3); return (f + r) / 1e3; }) }; }), T = this.trail, tt = T.map((p) => p.t - this.t), hm = (p: { hf: number; hr: number }) => (p.hf + p.hr) * 500;
+        return [{ id: "loop", law: true, title: "Downforce, and the path the car takes", xlab: "ride height, mm", ylab: "kN", x: [top / 18, top], y: [0.55 * Math.min(...C.y), 1.12 * Math.max(...C.y, ...T.map((p) => p.F / 1e3))], curves: [{ ...C, kind: "down", label: "steady F(h)" }, { x: T.slice(-70).map(hm), y: T.slice(-70).map((p) => p.F / 1e3), kind: "main" }], dots: [{ x: (l.hf + l.hr) * 500, y: l.Fair / 1e3, kind: "main" }] },
           { id: "ht", title: "Ride height over the last two seconds", xlab: "seconds", ylab: "mm", x: [-2, 0], y: [0, Math.max(80, ...T.map((p) => p.hr * 1e3))], curves: [{ x: tt, y: T.map((p) => p.hf * 1e3), kind: "main", label: "front" }, { x: tt, y: T.map((p) => p.hr * 1e3), kind: "ref", label: "rear" }] }];
       }
       case "straight": {
         const p = now.d.p, V = span(60, 380), c = l.open === "none" ? p.closed : p.open, x = this.distance(now.d.r);
-        return [{ id: "td", law: true, title: "Drive against resistance", xlab: "speed, km/h", ylab: "kN", x: [60, 380], y: [0, 20], curves: [{ x: V, y: V.map((v) => thrust(p.closed, v / 3.6) / 1e3), kind: "drive", label: "drive T" }, { x: V, y: V.map((v) => resist(p.closed, v / 3.6) / 1e3), kind: "drag", label: "D + R, wings shut" }, { x: V, y: V.map((v) => resist(p.open, v / 3.6) / 1e3), kind: "drag", dash: true, label: "wings open" }], dots: [{ x: l.V * 3.6, y: l.Fx / 1e3, kind: "drive" }, { x: l.V * 3.6, y: resist(c, l.V) / 1e3, kind: "drag" }] },
+        return [{ id: "td", law: true, title: "Drive against resistance", xlab: "speed, km/h", ylab: "kN", x: [60, 380], y: [0, 20], curves: [{ x: V, y: V.map((v) => thrust(p.closed, v / 3.6) / 1e3), kind: "drive", label: "drive T" }, { x: V, y: V.map((v) => resist(p.closed, v / 3.6) / 1e3), kind: "drag", label: p.cut ? "D + R, wings shut" : "D + R" }, ...(p.cut ? [{ x: V, y: V.map((v) => resist(p.open, v / 3.6) / 1e3), kind: "drag" as const, dash: true, label: "wings open" }] : [])], dots: [{ x: l.V * 3.6, y: l.Fx / 1e3, kind: "drive" }, { x: l.V * 3.6, y: resist(c, l.V) / 1e3, kind: "drag" }] },
           { id: "vx", title: "Speed down the straight", xlab: "distance, m", ylab: "km/h", x: [0, s.length], curves: [{ x: this.was.d.r.x, y: this.was.d.r.v.map((v: number) => v * 3.6), kind: "ref", dash: true, label: "ghost" }, { x: now.d.r.x, y: now.d.r.v.map((v: number) => v * 3.6), kind: "main", label: "your car" }], dots: [{ x, y: l.V * 3.6, kind: "main" }] }];
       }
       case "corner": {
@@ -150,7 +159,7 @@ export class Lab {
           { id: "vR", title: "Corner speed against radius", xlab: "radius, m", ylab: "km/h", x: [15, 250], curves: [{ x: R.x, y: R.a, kind: "main", label: "this car" }, { x: R.x, y: R.b, kind: "ref", dash: true, label: "no downforce" }], dots: [{ x: s.radius, y: now.m.v, kind: "main" }] }];
       }
       case "follow": {
-        const d = now.d.d, X = span(1, 60), c = now.d.it.closed.cdA, xi = this.distance({ t: d.t, x: d.x }), r = this.ghost.car === "2021" ? "2021" : "2022";
+        const d = now.d.d, X = span(1, 60), c = now.d.it.closed.cdA, xi = this.distance({ t: d.t, x: d.x }), r = rules(this.ghost.car);
         return [{ id: "wake", law: true, title: "What is left behind another car", xlab: "gap, m", ylab: "% of clean air", x: [0, 60], y: [40, 104], curves: [{ x: X, y: X.map((g) => 100 * pressureRatio(g, c)), kind: "drag", label: "drag" }, { x: X, y: X.map((g) => 100 * (1 - downforceLoss(g, r))), kind: "down", label: "downforce" }], dots: l.gap > 0 && l.gap < 60 ? [{ x: l.gap, y: 100 * (1 - l.tow), kind: "drag" }, { x: l.gap, y: 100 * (1 - l.dirty), kind: "down" }] : [] },
           { id: "gap", title: "Gap to the car ahead", xlab: "distance, m", ylab: "m", x: [d.x[0], d.x[d.x.length - 1]], curves: [{ x: d.x, y: d.gap, kind: "main" }], dots: [{ x: xi, y: l.gap, kind: "main" }] }];
       }

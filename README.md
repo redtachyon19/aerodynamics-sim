@@ -47,7 +47,7 @@ npm --prefix web run dev
 | Drag, cornering | Closed formulas | Equal to 5 or more digits |
 | Slipstream | Momentum missing from the wake | Equal to 5 digits. The wake's width is assumed |
 | Lap time | Lap of a perfect circle | 0.3% |
-| Shared car | Sum of the parts against the tunnel totals | Equal to 4 digits for all four cars |
+| Shared car | Sum of the parts against the tunnel totals | Equal to 4 digits for every car |
 
 ```bash
 npm --prefix web test
@@ -58,8 +58,8 @@ of the wake and the time the air takes to react are assumed values.
 
 ## The 3D wind tunnel
 
-A GPU lattice Boltzmann solver runs air over four generic cars (2021, 2022, 2023-25 and 2026 floor rules) at ten
-combinations of ride height and rake. The app shows the airflow, the pressure and where the downforce comes from.
+A GPU lattice Boltzmann solver runs air over nine cars at ten combinations of ride height and rake: four generic
+cars (2021, 2022, 2023-25 and 2026 floor rules) and five made from downloaded models (below). The app shows the airflow, the pressure and where the downforce comes from.
 
 These results are qualitative, and some of them are wrong. Downforce is given as C·S in m² for the whole car.
 
@@ -91,12 +91,41 @@ Phase 1 (vehicle model with a fully assumed aero map) is in
 > approximate and the aero results do not represent the real cars. The tunnel is a reduced-resolution
 > large-eddy simulation; its results are qualitative and trend-level.
 
+## Cars made from downloaded models
+
+2026 Mercedes W17, 2004 Ferrari F2004, Ferrari 296 GT3, Lamborghini Aventador SVJ Roadster and Lamborghini Urus SE.
+`geometry/imported.py` makes two copies of each: a simplified one with its paint, which the app draws, and a sealed
+one, which the tunnel uses. Sealing is needed because these models are thin sheets with open seams.
+
+- **Air does not flow through the car.** Radiators, brake ducts and engine bays are closed. The cockpit of the
+  open Aventador stays open.
+- **The shape is the artist's**, not the manufacturer's, and is scaled to the published wheelbase.
+- **Mass and power are approximate published figures. Tyre grip and spring rates are assumed.**
+- **Wing angles use a typical wing section**, not the real one. Flaps do not move on the drawn car.
+- **Thin wings depend on the grid.** With the usual 0.42 cells of thickening, the 296's wing alone gave -1.3 to +0.6 m²
+  depending only on how it lined up with the grid. The GT and road car wings are thickened by a full cell, which gives
+  0.4 to 0.7. They are fatter than the real ones.
+- **The Aventador's rear wing still reads slight lift** at nearly every height, and why is not known. The app keeps that
+  value and only makes a change of angle act in the right direction.
+- **The 296's body lift jumps** between nearby ride heights (0.4 to 2.1 m²), and **the Urus lifts** about 0.9 to 1.8 m²,
+  far more than a real SUV.
+
+Put the model at `runs/models/<key>.glb`, then:
+
+```bash
+uv run --with pillow --with scikit-image python -m geometry.imported svj
+```
+
+```bash
+uv run --with pillow python -m tunnel.sweep svj
+```
+
 ## Layout
 
 | Folder | Contents | Phase |
 |---|---|---|
 | `lbm/` | GPU lattice Boltzmann core (2D and 3D), independent of anything F1-specific | 2 |
-| `geometry/` | The four generic cars and mesh primitives (import of downloaded models is not built yet) | 3 |
+| `geometry/` | The four generic cars, the import of downloaded models, and mesh primitives | 3 |
 | `validation/` | Cylinder, sphere, Ahmed body, convergence studies | 2 |
 | `tunnel/` | Ride-height sweeps, lag test, export, coupling to the vehicle model | 3 |
 | `vehicle/` | Heave/pitch model, equilibrium, linearization, simulation | 1 |

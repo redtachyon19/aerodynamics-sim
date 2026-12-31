@@ -27,6 +27,7 @@ class Part:
     visual: bool = False
     sharp: bool = False    # flat-shaded edges
     thin: bool = False     # thinner than a tunnel cell: grown when voxelized
+    grow: float = 0.42     # by how many cells, if thin
 
 
 @dataclass
