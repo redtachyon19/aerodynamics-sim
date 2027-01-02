@@ -93,6 +93,7 @@ def couple(e):
         has = {q.tag for q in got["parts"]}
         more = dict(materials=raw["materials"], tyre_rr=raw["tyre_rr"], kind=e.kind, wings=dict(front=2 in has, rear=3 in has),
                     spec=dict(height=e.height, rake=e.rake, mass=e.mass, power=e.power, mu=e.mu), tall=tall, tail=float(got["look"]["v"][:, 0].max()))
+        more["hubs"] = [dict(tag=5 if w["back"] else 4, side=w["side"], c=np.round(w["c"], 5).tolist(), axis=np.round(w["axis"], 5).tolist()) for w in e.wheels]
         if wing:
             more["rear_wing_x"] = float(wing[0].v[np.unique(wing[0].f), 0].mean() - e.wheelbase)
     num = lambda v: None if not np.isfinite(v) else round(float(v), 3)
@@ -113,7 +114,7 @@ def couple(e):
 
 def couple_all(only=None):
     cars = ERAS + [ready(c.key)["car"] for c in CARS if ready(c.key)]
-    done = [e for e in cars if (RAW / f"{e.key}.json").exists()]
+    done = [e for e in cars if (RAW / f"{e.key}.json").exists() and (DATA / e.key).is_dir()]   # only cars the app has
     for e in done:
         if only in (None, e.key):
             couple(e)

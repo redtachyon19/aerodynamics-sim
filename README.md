@@ -18,7 +18,7 @@ and livery or pressure on the surface. Graphs sit beside it and the controls und
 variable, and the full derivation with the current numbers filled in.
 
 The ghost is either a setup you saved or your own car with its downforce switched off. All experiments share one car
-setup, except **Porpoising**, which starts from a stiff, low car that bounces.
+setup, except **Porpoising**, where the W17 starts from a stiff, low setup that bounces and the other cars start as built.
 
 ### How the pieces fit together
 
@@ -58,27 +58,27 @@ of the wake and the time the air takes to react are assumed values.
 
 ## The 3D wind tunnel
 
-A GPU lattice Boltzmann solver runs air over nine cars at ten combinations of ride height and rake: four generic
-cars (2021, 2022, 2023-25 and 2026 floor rules) and five made from downloaded models (below). The app shows the airflow, the pressure and where the downforce comes from.
+A GPU lattice Boltzmann solver runs air over five cars, made from downloaded models (below), at ten
+combinations of ride height and rake. The app shows the airflow, the pressure and where the downforce comes from.
 
 These results are qualitative, and some of them are wrong. Downforce is given as C·S in m² for the whole car.
 
-- **Results depend on how the car lines up with the 20 mm grid.** On the 2022 car, 5 mm of ride height
+- **Results depend on how the car lines up with the 20 mm grid.** These checks used a generic 2022-style car from `geometry/f1car.py`, which is no longer in the app: 5 mm of ride height
   moves the rear wing between about 0.55 and 0.76, and the total by about 0.3. Heights 45, 65, 85 and
   105 mm share one alignment (total 1.85, 1.48, 1.31, 0.80); 60, 80 and 100 mm share another
   (1.21, 1.02, 0.77). The rise towards the road holds within each set; a comparison between sets does not.
   A 15 mm grid only cuts the 100 to 105 mm rear wing jump from about 0.20 to 0.14. The likely cause is the slot
   between wing and flap: it is narrower than a cell, so it is filled in, differently at each height.
-- **At least one point is not repeatable.** 2026 at 80 mm, 30 mm rake gave 1.00 in the sweep and 0.26 from
+- **A point may not be repeatable.** A generic 2026-style car at 80 mm, 30 mm rake gave 1.00 in the sweep and 0.26 from
   a fresh start. The bump in that car's curve is not real. The error bars only cover unsteadiness in time.
-- **Downforce is far too low** (2022: about 407 kg at 250 km/h with the app's default setup).
+- **Downforce is far too low** (W17: about 269 kg at 250 km/h with the app's default setup).
 - **The ranking of the cars is not reliable.**
 - **The floor depends strongly on the road model.** The present one (`"road"` in `lbm/solver.py`) replaced a
   bounce-back road that amplified noise next to the ground and hid most of the ground effect.
 - **Floor stall is assumed, not simulated.** Below the lowest tested height the vehicle model uses an
   assumed roll-off (`tunnel/couple.py`).
 - **The aero lag is assumed.** The step test (`tunnel/lag.py`) only measured its own pressure pulse.
-- **No car porpoises with the default setup.** Given the points above, that says little about real cars.
+- **Only the 296 GT3 is predicted to porpoise as built**, near 290 km/h. Given the points above, that says little about real cars.
 - **Validation:** the cylinder matches and sphere drag is within 5%, but the sphere's wake at Re 300 sheds at a
   third of the right rate, and Ahmed body drag is off by -18% to +54% without settling as the grid is refined.
 
@@ -125,7 +125,7 @@ uv run --with pillow python -m tunnel.sweep svj
 | Folder | Contents | Phase |
 |---|---|---|
 | `lbm/` | GPU lattice Boltzmann core (2D and 3D), independent of anything F1-specific | 2 |
-| `geometry/` | The four generic cars, the import of downloaded models, and mesh primitives | 3 |
+| `geometry/` | Generic F1-style cars used for testing the tunnel, the import of downloaded models, and mesh primitives | 3 |
 | `validation/` | Cylinder, sphere, Ahmed body, convergence studies | 2 |
 | `tunnel/` | Ride-height sweeps, lag test, export, coupling to the vehicle model | 3 |
 | `vehicle/` | Heave/pitch model, equilibrium, linearization, simulation | 1 |
@@ -166,10 +166,10 @@ Phase 1 experiments and figures (about 75 s):
 uv run python -m analysis.phase1
 ```
 
-Wind tunnel (about 13 minutes per car on an M4 Pro; results go to `runs/` and `web/public/data/`):
+Wind tunnel (12 to 29 minutes per car on an M4 Pro; results go to `runs/` and `web/public/data/`):
 
 ```bash
-uv run python -m tunnel.sweep
+uv run --with pillow python -m tunnel.sweep w17
 ```
 
 Validation (see the top of `validation/cases.py` for the cases):

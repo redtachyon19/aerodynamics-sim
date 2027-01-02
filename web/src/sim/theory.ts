@@ -22,7 +22,9 @@ const join = (t: T.Text, now: ((l: Live) => string)[]): Step[] => t.steps.map((s
 const keep = <V>(f: (...a: any[]) => V) => { const m = new Map<string, V>(); return (...a: any[]): V => { const k = a.join(); if (!m.has(k)) { if (m.size > 400) m.clear(); m.set(k, f(...a)); } return m.get(k)!; }; };
 const wing = keep((key: string, w: Wing, trim: number, open: boolean, v10: number): WingFlow => wingFlow(key, w, trim, open, Math.max(5, v10 * 10)));
 const channel = keep((h: number, roof: number, v10: number) => floorFlow({ ...FLOOR, h: h / 1e3, roof, speed: Math.max(5, v10 * 10) }, true, 161));
-export const roofOf = (key: string) => (key === "2022" || key === "2023" ? 0.03 : 0);
+/** Height of the tunnels in the floor, m. List a ground-effect car (2022 to 2025) here when one is added. */
+const TUNNELS: Record<string, number> = {};
+export const roofOf = (key: string) => TUNNELS[key] ?? 0;
 const flow = (l: Live, w: Wing) => wing(l.M.key, w, w === "front" ? l.s.ff : l.s.rf, l.open === "both" || (w === "rear" && l.open === "rear"), Math.round(l.V / 10));
 
 const wingSteps = (w: Wing, part: Part): Step[] => join(T.wings, [
@@ -78,7 +80,7 @@ export const drive = (l: Live) => thrust({ ...car(l), clA: l.a.clA }, l.V);
 const IDEA = {
   car: "<p>Air pushes on every part of the car. The wings and floor are pulled down. The wheels and the curved body are lifted. The arrows on the car are those forces, measured part by part in the 3D wind tunnel.</p><p>Every one of them grows with the <b>square of speed</b>, so doubling the speed makes each arrow four times longer. What matters is the total, where it acts, and how much drag comes with it.</p>",
   ride: "<p>A car sits on springs. The faster it goes, the harder the air pulls it down, so it rides lower. Riding lower changes the downforce, which moves the car again. The two are locked in a loop.</p><p>Usually the loop settles. But the air under the floor needs a moment to react, so its force arrives late. If the timing is wrong, <b>each bounce gets a push in the direction it is already moving</b>, and the bouncing grows. This is porpoising.</p>",
-  rideRace: "<p><b>Stiffer or higher.</b> Teams stop porpoising by raising the car, which costs downforce, or by stiffening the springs, which makes the car harsh over kerbs. Try both here and compare the growth rate.</p><p><b>Setting it off.</b> The raw tunnel gives too little downforce to bounce. Try a ride height of 60 mm, rake 10 mm, stiffness 1.5, damping 0.2 and a downforce correction of 3.5, then hit a bump at 300 km/h. The front floor strikes the road at the bottom of each bounce, which is what stops the bounce growing for ever.</p>",
+  rideRace: "<p><b>Stiffer or higher.</b> Teams stop porpoising by raising the car, which costs downforce, or by stiffening the springs, which makes the car harsh over kerbs. Try both here and compare the growth rate.</p><p><b>Setting it off.</b> The raw tunnel gives too little downforce to bounce. Try the W17 with a ride height of 50 mm, no rake, stiffness 1.5, damping 0.2 and a downforce correction of 3.5, then hit a bump at 300 km/h. The front floor strikes the road at the bottom of each bounce, which is what stops the bounce growing for ever.</p>",
   carRace: "<p><b>Balance.</b> A car with too much downforce at the front turns in sharply, but its rear slides first. Too much at the rear and it refuses to turn. Teams move the balance with the front flap between runs.</p><p><b>Efficiency.</b> The floor gives downforce for much less drag than a wing, which is why designers spend most of their effort there.</p>",
 };
 export function topics(e: Experiment, l: Live): Topic[] {

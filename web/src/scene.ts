@@ -39,6 +39,7 @@ export class Scene {
   private wake: THREE.Points; private wakeMat: THREE.ShaderMaterial;
   private car: Car | null = null;
   private cpAttr: THREE.BufferAttribute | null = null;
+  private rolling: Rolling[] = [];
   private paint = { value: 0 };                // 0 livery .. 1 pressure
   private paintTarget = 0;
   private flowMat: THREE.ShaderMaterial;
@@ -198,8 +199,12 @@ export class Scene {
         const id = `${g.tag}${g.side}`, x = g.tag === TAG.wheelsF ? 0 : info.wheelbase, r = x ? info.tyre_rr ?? info.tyre_r : info.tyre_r;
         let y0 = Infinity, y1 = -Infinity;
         for (let i = g.start; i < g.start + g.count; i++) { const y = car.pos[car.index[i] * 3 + 1]; y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
-        if (!hubs.has(id)) { const steer = new THREE.Group(), spin = new THREE.Group(); steer.position.set(x, (y0 + y1) / 2, r); steer.add(spin); hubs.set(id, spin); root.add(steer); rig.wheels.push({ steer, spin, r, front: x === 0 }); }
-        const hub = hubs.get(id)!; mesh.position.set(-x, -hub.parent!.position.y, -r); hub.add(mesh);
+        if (!hubs.has(id)) {
+          const steer = new THREE.Group(), spin = new THREE.Group(), h = info.hubs?.find((q) => q.tag === g.tag && q.side === g.side);   // a front wheel leans, so its axle is not level
+          steer.position.set(...(h?.c ?? [x, (y0 + y1) / 2, r] as [number, number, number])); steer.add(spin); hubs.set(id, spin); root.add(steer);
+          rig.wheels.push({ steer, spin, r, front: x === 0, axle: new THREE.Vector3(...(h?.axis ?? [0, 1, 0] as [number, number, number])).normalize(), turned: 0 });
+        }
+        const hub = hubs.get(id)!; mesh.position.copy(hub.parent!.position).negate(); (g.still ? hub.parent! : hub).add(mesh);   // calipers and brake ducts steer but do not turn
       } else {
         body.add(mesh);
         if (g.material === "accent" && (g.tag === TAG.frontWing || g.tag === TAG.rearWing)) {   // the last wing element is the one that moves
@@ -220,7 +225,7 @@ export class Scene {
 
   setCar(car: Car) {
     this.drop(this.rig); this.car = car; this.lastKey = ""; this.flowRun = -1;
-    this.rig = this.build(car, null);
+    this.rig = this.build(car, null); this.rolling = this.rig.wheels.map((w) => rolling(car, w));
     const { nx, ny, x0, x1, y1 } = car.info.map;
     this.underTex?.dispose();
     this.underTex = new THREE.DataTexture(new Uint8Array(nx * 2 * ny * 4), nx, 2 * ny);
@@ -235,7 +240,7 @@ export class Scene {
   private pose(rig: Rig, hf: number, hr: number, f: Flaps, spin: number, steer: number) {
     const slope = (hr - hf) / rig.wheelbase;
     rig.body.matrix.set(1, 0, 0, 0, 0, 1, 0, 0, slope, 0, 1, hf, 0, 0, 0, 1); rig.body.matrixWorldNeedsUpdate = true;
-    for (const w of rig.wheels) { w.spin.rotation.y -= spin / w.r; if (w.front) w.steer.rotation.z = steer; }
+    for (const w of rig.wheels) { w.turned = (w.turned - spin / w.r) % (2 * Math.PI); w.spin.quaternion.setFromAxisAngle(w.axle, w.turned); if (w.front) w.steer.rotation.z = steer; }
     for (const [k, trim, open] of [["front", f.front, f.frontOpen], ["rear", f.rear, f.rearOpen]] as const) {
       const q = rig.flaps[k];
       if (!q) continue;
@@ -297,6 +302,7 @@ export class Scene {
     const out = this.cpAttr!.array as Float32Array;
     out.fill(0);
     for (const { k, w } of ws) { const c = car.runs[k].cp, f = w / CP_SCALE; for (let i = 0; i < c.length; i++) out[i] += c[i] * f; }
+    for (const r of this.rolling) tabulate(r, out);
     this.cpAttr!.needsUpdate = true;
 
     const { nx, ny } = car.info.map, px = this.underTex!.image.data as unknown as Uint8Array;
@@ -352,6 +358,14 @@ export class Scene {
     const vis = f.V * 0.055;
     this.pose(this.rig, f.hf, f.hr, f.flaps, vis * dt, f.spot?.steer ?? 0);
     this.applyFlow(f.flowMean, f.flowRake);
+    if (this.paint.value > 0.01 && vis * dt) {                 // the pressure stays where the air is while the wheel turns through it
+      const out = this.cpAttr!.array as Float32Array;
+      for (const r of this.rolling) {
+        const turn = (r.wheel.turned / (2 * Math.PI)) * ANGLES + 4 * ANGLES;
+        for (let i = 0; i < r.ids.length; i++) { const a = r.angle[i] + turn, j = Math.floor(a), t = a - j, o = r.band[i] * ANGLES; out[r.ids[i]] = r.table[o + (j % ANGLES)] * (1 - t) + r.table[o + ((j + 1) % ANGLES)] * t; }
+      }
+      this.cpAttr!.needsUpdate = true;
+    }
     this.roadTex.offset.x -= (vis * dt) / 2;
     this.flowMat.uniforms.time.value += vis * dt * 0.30;
     if (this.flow) this.flow.visible = this.showFlow && f.V > 0.5 && !f.wake;
@@ -412,7 +426,7 @@ export class Scene {
 }
 
 interface Rig {
-  root: THREE.Group; body: THREE.Group; wheels: { steer: THREE.Group; spin: THREE.Group; r: number; front: boolean }[]; wheelbase: number;
+  root: THREE.Group; body: THREE.Group; wheels: { steer: THREE.Group; spin: THREE.Group; r: number; front: boolean; axle: THREE.Vector3; turned: number }[]; wheelbase: number;
   flaps: { front?: Flap; rear?: Flap };
 }
 interface Flap { mesh: THREE.Mesh; le: [number, number]; te: [number, number] }
@@ -422,6 +436,29 @@ function about([x, z]: [number, number], deg: number) {
   return new THREE.Matrix4().set(c, 0, -s, x - c * x + s * z, 0, 1, 0, 0, s, 0, c, z - s * x - c * z, 0, 0, 0, 1);
 }
 
+// Pressure on a turning wheel, by angle round the axle for every band of the same radius and place along the axle.
+const ANGLES = 60, RINGS = 12, SLICES = 20;
+interface Rolling { wheel: Rig["wheels"][number]; ids: Uint32Array; angle: Float32Array; band: Uint16Array; table: Float32Array }
+function rolling(car: Car, wheel: Rig["wheels"][number]): Rolling {
+  const seen = new Set<number>(), c = wheel.steer.position, d = wheel.axle, e1 = new THREE.Vector3(1, 0, 0).addScaledVector(d, -d.x).normalize(), e2 = d.clone().cross(e1), q = new THREE.Vector3();
+  for (const m of wheel.spin.children) { const { start, count } = (m as THREE.Mesh).geometry.drawRange; for (let i = start; i < start + count; i++) seen.add(car.index[i]); }
+  const ids = Uint32Array.from(seen), angle = new Float32Array(ids.length), band = new Uint16Array(ids.length);
+  ids.forEach((v, i) => {
+    q.fromArray(car.pos, v * 3).sub(c);
+    const s = q.dot(d), x = q.dot(e1), y = q.dot(e2), bin = (u: number, n: number) => Math.min(n - 1, Math.max(0, Math.floor(u * n)));
+    angle[i] = ((Math.atan2(y, x) / (2 * Math.PI) + 1) % 1) * ANGLES; band[i] = bin(Math.hypot(x, y) / (wheel.r * 1.001), RINGS) * SLICES + bin(s / 0.5 + 0.5, SLICES);
+  });
+  return { wheel, ids, angle, band, table: new Float32Array(RINGS * SLICES * ANGLES) };
+}
+function tabulate(r: Rolling, cp: Float32Array) {
+  const n = new Uint16Array(r.table.length); r.table.fill(0);
+  for (let i = 0; i < r.ids.length; i++) { const o = r.band[i] * ANGLES + (Math.round(r.angle[i]) % ANGLES); r.table[o] += cp[r.ids[i]]; n[o]++; }
+  for (let b = 0; b < r.table.length; b += ANGLES) {
+    const have: number[] = [];
+    for (let a = 0; a < ANGLES; a++) if (n[b + a]) { r.table[b + a] /= n[b + a]; have.push(a); }
+    have.forEach((a, k) => { const z = have[k + 1] ?? have[0] + ANGLES; for (let j = a + 1; j < z; j++) { const t = (j - a) / (z - a); r.table[b + (j % ANGLES)] = r.table[b + a] * (1 - t) + r.table[b + (z % ANGLES)] * t; } });   // between spokes
+  }
+}
 export function cpRGB(c: number): [number, number, number] {
   let i = 0;
   while (i < stops.length - 2 && c > stops[i + 1].v) i++;

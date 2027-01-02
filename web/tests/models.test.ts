@@ -78,7 +78,7 @@ test("cornering and lap: closed forms", () => {
 
 const load = (k: string) => model(k, { info: JSON.parse(readFileSync(new URL(`../public/data/${k}/car.json`, import.meta.url), "utf8")) } as Car);
 test("shared car: parts add up, and the wings act the right way", () => {
-  for (const k of ["2021", "2022", "2023", "2026"]) {
+  for (const k of ["w17", "f2004"]) {
     const m = load(k), s = { ...DEFAULT, car: k }, r = m.car.info.runs.find((q) => q.i === 0 && q.j === 1)!, at = aero(m, { ...s, height: 45, rake: 30 }), axle = (q: object) => { const a = aero(m, { ...s, ...q }); return a.front * a.clA; };
     near(at.clA, r.CzS, 1e-4, `${k}: sum of parts against the tunnel total`); near(at.cdA, r.CxS, 1e-4, `${k}: drag`); near(at.front, r.CzS_front / r.CzS, 1e-4, `${k}: balance`);
     const v = vehicle(m, { ...s, ff: 5, rf: -5 }), h = 0.06; near(v.front.at(h, 0.03) + v.rear.at(h, 0.03), aero(m, { ...s, height: 60, ff: 5, rf: -5 }).clA, 0.02, `${k}: suspension model uses the same downforce`);
@@ -114,7 +114,7 @@ test("underbody channel: mass is conserved, and the ideal throat pressure matche
 
 test("every governing equation shown on the page adds up", async () => {
   const { EXPERIMENTS } = await import("../src/sim/experiments.ts"), { balance } = await import("../src/sim/theory.ts"), { CAR, G, RHO } = await import("../src/model/constants.ts");
-  const info = JSON.parse(readFileSync(new URL("../public/data/2022/car.json", import.meta.url), "utf8")), M = model("2022", { info } as Car);
+  const info = JSON.parse(readFileSync(new URL("../public/data/w17/car.json", import.meta.url), "utf8")), M = model("w17", { info } as Car);
   for (const e of EXPERIMENTS) for (const speed of [80, 250, 340]) for (const radius of [30, 250]) {
     const s = { ...DEFAULT, speed, radius }, V = speed / 3.6, a = aero(M, s), Q = 0.5 * RHO * V * V, W = s.mass * G, az = 1.5, hit = 400, Fair = Q * a.clA, D = Q * a.cdA, Fx = s.mass * 2 + D + CAR.crr * (W + Fair);
     const rows = balance(e.id, { s, M, now: { m: {}, d: {} }, V, a, open: "none", ax: 2, Fx, Fy: (s.mass * V * V) / radius, tow: 0, dirty: 0, gap: 0, az, Fair, hit, hf: 0.03, hr: 0.06 });
@@ -128,5 +128,5 @@ test("every governing equation shown on the page adds up", async () => {
 
 test("the style sheet and the 3D view use the same palette", () => {
   const css = readFileSync(new URL("../src/style.css", import.meta.url), "utf8"), v = (n: string) => css.match(new RegExp(`--${n}:(#[0-9a-f]+)`))![1].replace(/^#(.)(.)(.)$/, "#$1$1$2$2$3$3");
-  assert.deepEqual(["bg", "ink", "soft", "accent", "down", "drive", "drag", "weight", "tyre"].map(v), [BG, INK, SOFT, PURPLE, PURPLE, PURPLE, RED, SOFT, SOFT]);
+  assert.deepEqual(["bg", "ink", "soft", "accent", "down", "drive", "drag", "weight", "tyre"].map(v), [BG, INK, SOFT, PURPLE, PURPLE, PURPLE, RED, INK, INK]);
 });

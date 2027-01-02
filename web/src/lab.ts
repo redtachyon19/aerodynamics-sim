@@ -28,7 +28,8 @@ export interface Graph { id: string; title: string; xlab: string; ylab: string; 
 /** Belongs to the test, not to the car: always the same for the ghost. */
 export const COND: NumKey[] = ["speed", "radius", "gap", "length", "v0", "openAt", "track"];
 /** What an experiment starts from, where that differs from the car as built. The bouncing car is its own setup; the rest share one. GT and road cars always start as built. */
-const OWN: Record<string, Partial<Setup>> = { ride: { height: 60, rake: 10, stiff: 1.5, damp: 0.2, corr: 3.5, speed: 300 }, straight: { wing: "both" }, lap: { wing: "both" } };
+const BOUNCES = "w17";                                                   // the car whose Porpoising page starts with a bounce that grows
+const OWN: Record<string, Partial<Setup>> = { ride: { height: 50, rake: 0, stiff: 1.5, damp: 0.2, corr: 3.5, speed: 300 }, straight: { wing: "both" }, lap: { wing: "both" } };
 export type GhostKind = "saved" | "bare";
 export const show = (k: NumKey, v: number) => `${v < 0 ? "−" : ""}${Math.abs(v).toFixed(VAR[k].step < 0.1 ? 2 : VAR[k].step < 1 ? 1 : 0)}`;
 /** A setup in words: the car, then whatever differs from the car as built. */
@@ -47,7 +48,7 @@ export class Lab {
   private slots: { ride?: Setup; main?: Setup } = {}; private wings: Record<string, Setup["wing"]> = {}; private kinds: Record<string, GhostKind> = { corner: "bare", lap: "bare" };
   on(f: (why: Why) => void) { this.subs.push(f); }
   private slot(id: string): "ride" | "main" { return id === "ride" ? "ride" : "main"; }
-  start(id: string, car = this.s.car): Setup { const b = asBuilt(car), f1 = isF1(car); return { ...b, ...(f1 ? OWN[id] : {}), wing: f1 ? movable(car, OWN[id]?.wing ?? "fixed") : "fixed" }; }
+  start(id: string, car = this.s.car): Setup { const b = asBuilt(car), f1 = isF1(car); return { ...b, ...((id === "ride" ? car === BOUNCES : f1) ? OWN[id] : {}), wing: f1 ? movable(car, OWN[id]?.wing ?? "fixed") : "fixed" }; }
   /** The same setup on another car: what was never touched takes the new car's value, the rest is kept within its range. */
   private fit(q: Setup, id: string, car: string): Setup {
     const a = this.start(id, q.car), b = this.start(id, car), r: Setup = { ...q, car, wing: q.wing === a.wing ? b.wing : movable(car, q.wing) };

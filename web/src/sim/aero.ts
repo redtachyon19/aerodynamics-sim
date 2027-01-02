@@ -20,7 +20,7 @@ export function model(key: string, car: Car): Model {
 /* ---------- wing sections, as built in geometry/f1car.py ---------- */
 export type Wing = "front" | "rear";
 export const OPEN = { front: -18, rear: -34, single: -12 };                          // degrees the last element moves when the wings open
-const ELEMENTS: Record<string, number> = { "2021": 4, "2026": 2, w17: 2 };
+const ELEMENTS: Record<string, number> = { w17: 2 };
 const DIM = { front: { c: 0.3, span: 1.94, plate: 0.2 }, rear: { c: 0.25, span: 1.04, plate: 0.4 } };
 const GT = { c: 0.3, span: 1.8, plate: 0.2 }, dim = (key: string, w: Wing) => (w === "rear" && !isF1(key) ? GT : DIM[w]);      // GT and road cars: one element, a typical section
 const rad = Math.PI / 180;

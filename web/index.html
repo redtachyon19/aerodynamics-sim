@@ -8,7 +8,7 @@
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=STIX+Two+Text:ital,wght@0,400..700;1,400&display=swap" />
   </head>
   <body>
-    <header><strong>Aerodynamics Sim</strong><nav id="picker" aria-label="Experiments"></nav></header>
+    <header><nav id="picker" aria-label="Experiments"></nav></header>
     <main id="bench">
       <div class="top"><h1 id="title"></h1><button id="trust">Accuracy and limits</button></div>
       <div id="eq"></div>
@@ -21,7 +21,7 @@
             <label><input type="checkbox" id="t-arrows" />Forces</label>
             <label id="twinBox"><input type="checkbox" id="t-twin" />Ghost</label>
           </div>
-          <div class="fig" id="fig"><div id="hud"></div><span id="legend"><span>Suction</span><i></i><span>Pressure</span></span><button id="full">Full screen</button><div id="msg" role="status">Loading wind tunnel data…</div></div>
+          <div class="fig" id="fig"><div id="hud"></div><span id="legend"><span>Suction</span><i></i><span>Pressure</span></span><button id="full" aria-label="Full screen" title="Full screen"><svg viewBox="0 0 20 20" aria-hidden="true"><path class="out" d="M7 2H2v5M13 2h5v5M18 13v5h-5M7 18H2v-5"/><path class="in" d="M2 7h5V2M18 7h-5V2M13 18v-5h5M2 13h5v5"/></svg></button><div id="msg" role="status">Loading wind tunnel data…</div></div>
         </div>
         <div class="graphs"><div class="graph" id="g0"><h3></h3></div><div class="graph" id="g1"><h3></h3></div><div class="graph" id="g2"><h3></h3></div></div>
       </div>

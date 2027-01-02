@@ -50,6 +50,7 @@ class Imported:
     rake: float = 0
     paint: str = "#888888"
     accent: str = "#222222"
+    turns: str = ""                          # what spins with a wheel (material names; node names for the Urus)
     wheelbase: float = 0.0
     tyre_r: float = 0.0
     tyre_rr: float = 0.0
@@ -57,11 +58,11 @@ class Imported:
 
 
 CARS = [
-    Imported("w17", "2026 Mercedes W17", 3.40, r"tread|sidewall", r"$^", 768, 740, 1.75, "f1", F1["mean"], F1["tunnel"], "2026 rules: mostly flat floor, narrow body.", height=50, rake=30),
-    Imported("f2004", "2004 Ferrari F2004", 3.05, r"^Tyre", r"Glass_Clear|DAMAGE", 605, 650, 1.75, "f1", F1["mean"], F1["tunnel"], "2004 rules: stepped flat floor, high downforce wings.", height=50, rake=30),
-    Imported("gt3", "2025 Ferrari 296 GT3", 2.66, r"MI_Tyre", r"Window|Glass", 1330, 440, 1.5, "gt", [0.050, 0.070, 0.095, 0.125, 0.160], dict(half_width=2.6, height=2.4), "GT3 racing car: flat floor, splitter, diffuser and a tall rear wing.", (0.35, 0.90), 1.27, height=70, rake=20),
-    Imported("svj", "Lamborghini Aventador SVJ Roadster", 2.70, r"^EXT_Tyre", r"GLASS", 1700, 566, 1.2, "road", [0.060, 0.080, 0.105, 0.135, 0.170], dict(half_width=2.6, height=2.4), "Open-top road car with a fixed rear wing.", (0.45, 0.80), bay=(1.9, 3.3), height=110, rake=0),
-    Imported("urus", "2025 Lamborghini Urus SE", 3.00, r"$^", r"Red_Glass|\[0, 0, 0, 64\]", 2580, 588, 1.05, "road", [0.110, 0.140, 0.170, 0.200, 0.235], dict(half_width=3.0, height=3.0), "A tall SUV with no wings.", height=180, rake=0),
+    Imported("w17", "2026 Mercedes W17", 3.40, r"tread|sidewall", r"$^", 768, 740, 1.75, "f1", F1["mean"], F1["tunnel"], "2026 rules: mostly flat floor, narrow body.", height=50, rake=30, turns=r"wheel_hub|tread|sidewall|discs|detail"),
+    Imported("f2004", "2004 Ferrari F2004", 3.05, r"^Tyre", r"Glass_Clear|DAMAGE", 605, 650, 1.75, "f1", F1["mean"], F1["tunnel"], "2004 rules: stepped flat floor, high downforce wings.", height=50, rake=30, turns=r"^Tyre|^Rim|^Brake_Disk"),
+    Imported("gt3", "2025 Ferrari 296 GT3", 2.66, r"MI_Tyre", r"Window|Glass", 1330, 440, 1.5, "gt", [0.050, 0.070, 0.095, 0.125, 0.160], dict(half_width=2.6, height=2.4), "GT3 racing car: flat floor, splitter, diffuser and a tall rear wing.", (0.35, 0.90), 1.27, height=70, rake=20, turns=r"Tyre|RIM|Disc"),
+    Imported("svj", "Lamborghini Aventador SVJ Roadster", 2.70, r"^EXT_Tyre", r"GLASS", 1700, 566, 1.2, "road", [0.060, 0.080, 0.105, 0.135, 0.170], dict(half_width=2.6, height=2.4), "Open-top road car with a fixed rear wing.", (0.45, 0.80), bay=(1.9, 3.3), height=110, rake=0, turns=r"^(?!.*(aliper|brakes))"),
+    Imported("urus", "2025 Lamborghini Urus SE", 3.00, r"$^", r"Red_Glass|\[0, 0, 0, 64\]", 2580, 588, 1.05, "road", [0.110, 0.140, 0.170, 0.200, 0.235], dict(half_width=3.0, height=3.0), "A tall SUV with no wings.", height=180, rake=0, turns=r"Wheel"),
 ]
 
 
@@ -92,7 +93,8 @@ def load(car):
 
 
 def find_wheels(car, P, mats):
-    pts = np.concatenate([p["v"][np.unique(p["f"])] for p in P if re.search(car.tyre, mats[p["m"]][0]) or (car.key == "urus" and re.search("Wheel", p["node"]))])
+    rubber = [p for p in P if re.search(car.tyre, mats[p["m"]][0]) or (car.key == "urus" and re.search("Wheel", p["node"]))]
+    pts = np.concatenate([p["v"][np.unique(p["f"])] for p in rubber])
     mid = (pts.min(0) + pts.max(0)) / 2
     W = []
     for back in (0, 1):
@@ -106,11 +108,33 @@ def find_wheels(car, P, mats):
         p["v"] = (p["v"] - o) * k
     for w in W:
         w.update(x=(w["x"] - o[0]) * k, r=w["r"] * k, y0=(w["y0"] - o[1]) * k, y1=(w["y1"] - o[1]) * k)
+        axle(w, np.concatenate([p["v"][p["f"]] for p in rubber]))
     car.wheelbase, car.tyre_r, car.tyre_rr, car.wheels = float(car.real_wb), float((W[0]["r"] + W[1]["r"]) / 2), float((W[2]["r"] + W[3]["r"]) / 2), W
     return W
 
 
+def axle(w, t):
+    """The line the wheel really turns about. Front wheels lean (camber), so it is neither level nor at the height w["r"].
+    The rubber is round, so its centre of area lies on the axle and the axle is the odd one out of its three main axes."""
+    m = t.mean(1)
+    t = t[(np.abs(m[:, 0] - w["x"]) < 1.1 * w["r"]) & (m[:, 1] > w["y0"] - 0.01) & (m[:, 1] < w["y1"] + 0.01)]
+    a, m = np.linalg.norm(np.cross(t[:, 1] - t[:, 0], t[:, 2] - t[:, 0]), axis=1), t.mean(1)
+    c = a @ m / a.sum()
+    E = np.linalg.eigh(((m - c) * a[:, None]).T @ (m - c))[1]
+    d = E[:, np.argmax(np.abs(E[1]))]
+    d = d * np.sign(d[1])
+    w.update(c=c, axis=d, half=float(np.abs((t.reshape(-1, 3) - c) @ d).max()))
+
+
 def in_wheel(w, v, grow=1.02, pad=0.05):
+    q = v - w["c"]
+    s = q @ w["axis"]
+    out = s * w["side"]                       # along the axle, away from the car
+    return (np.linalg.norm(q - s[:, None] * w["axis"], axis=1) < w["r"] * grow) & (out > -w["half"] - pad) & (out < w["half"] + 0.03)
+
+
+def upright(w, v, grow=1.02, pad=0.05):
+    """in_wheel for the plain level tyre that stands in the tunnel."""
     a, b = (w["y0"] - pad, w["y1"] + 0.03) if w["side"] > 0 else (w["y0"] - 0.03, w["y1"] + pad)
     return (np.hypot(v[:, 0] - w["x"], v[:, 2] - w["r"]) < w["r"] * grow) & (v[:, 1] > a) & (v[:, 1] < b)
 
@@ -127,16 +151,22 @@ def components(v, f):
 
 
 def sort_wheels(car, P, mats):
-    """p["where"]: which wheel each triangle turns with, or -1. A loose piece turns if all of it lies inside a wheel."""
+    """p["where"]: 0-3, the wheel a triangle turns with; 4-7, the wheel it is mounted at without turning (calipers,
+    brake ducts); -1, the body. A loose piece belongs to a wheel if all of it lies inside.
+    p["solid"]: what is sealed into the tunnel's body. Kept apart, so that how a wheel is drawn cannot change the
+    shape that the saved tunnel runs were made with."""
     for p in P:
         f, v = p["f"], p["v"]
-        lab, p["where"] = components(v, f), np.full(len(f), -1)
-        if re.search("caliper", mats[p["m"]][0], re.I):
-            continue
+        lab, p["where"], p["solid"] = components(v, f), np.full(len(f), -1), np.ones(len(f), bool)
+        still = 0 if re.search(car.turns, p["node"] if car.key == "urus" else mats[p["m"]][0]) else 4
         for i, w in enumerate(car.wheels):
             bad = np.zeros(lab.max() + 1, bool)
             np.logical_or.at(bad, lab, ~in_wheel(w, v)[f].all(1))
-            p["where"][~bad[lab]] = i
+            p["where"][~bad[lab]] = i + still
+            if not re.search("caliper", mats[p["m"]][0], re.I):
+                bad[:] = False
+                np.logical_or.at(bad, lab, ~upright(w, v)[f].all(1))
+                p["solid"] &= bad[lab]
 
 
 # ---------------------------------------------------------------- cubes
@@ -335,8 +365,8 @@ def look(car, P, mats, goal=170_000):
             ids[r["m"]] = len(materials)
             d, im = picture(mats[r["m"]][1], 2048 if re.search("paint|deca", mats[r["m"]][0], re.I) else 512)
             materials.append((d, im))
-        w = car.wheels[r["wheel"]] if r["wheel"] >= 0 else None
-        meta.append(dict(tag=(WR if w["back"] else WF) if w else BODY, material=f"m{ids[r['m']]}", start=nf * 3, count=int(f.size), side=float(w["side"]) if w else 0.0))
+        w = car.wheels[r["wheel"] % 4] if r["wheel"] >= 0 else None
+        meta.append(dict(tag=(WR if w["back"] else WF) if w else BODY, material=f"m{ids[r['m']]}", start=nf * 3, count=int(f.size), side=float(w["side"]) if w else 0.0, **(dict(still=True) if r["wheel"] > 3 else {})))
         V.append(r["V"][u])
         F.append(inv.reshape(-1, 3) + nv)
         nv, nf = nv + len(u), nf + len(f)
@@ -351,7 +381,7 @@ def prepare(car):
     find_wheels(car, P, mats)
     sort_wheels(car, P, mats)
     lk = look(car, P, mats)
-    tris = [p["v"][p["f"][p["where"] < 0]] for p in P]
+    tris = [p["v"][p["f"][p["solid"]]] for p in P]
     v, f, full, c = solid(car, tris)
     a, b = level(car, full, c)
     drop = lambda q: np.column_stack([q[:, 0], q[:, 1], q[:, 2] - a - b * q[:, 0]])       # floor reference plane at z = 0, level
@@ -368,7 +398,7 @@ def prepare(car):
     parts = [Part("skin", v, f[g == k], k, "paint", thin=k in (FWING, RWING), grow=0.42 if car.kind == "f1" else 1.0) for k in range(4) if (g == k).any()] + [tyre(w, car) for w in car.wheels]
     print(f"{car.key}: wheelbase {car.wheelbase:.2f} m, tyres {car.tyre_r:.3f} / {car.tyre_rr:.3f} m, floor as modelled {(a + b * car.wheelbase / 2) * 1e3:.0f} mm, rake {b * car.wheelbase * 1e3:.0f} mm, "
           f"length {np.ptp(lk['v'][:, 0]):.2f} width {np.ptp(lk['v'][:, 1]):.2f} height {lk['v'][:, 2].max() + a:.2f}; drawn {lk['before']:,} -> {len(lk['f']):,} triangles, {len(lk['v']):,} points; tunnel skin {len(f):,}", flush=True)
-    (SRC / f"{car.key}.pkl").write_bytes(pickle.dumps(dict(car=car, look=lk, parts=parts)))
+    (SRC / f"{car.key}.pkl").write_bytes(pickle.dumps(dict(car=car, look=lk, parts=parts, level=(a, b))))
 
 
 def ready(key):

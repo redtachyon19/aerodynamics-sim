@@ -7,7 +7,7 @@ import { hasWing } from "./sim/setup";
 import type { Kind, Live } from "./sim/theory";
 
 export interface Look { bg: string; ink: string; soft: string; colors: Record<Kind, string> }
-export const PAPER: Look = { bg: BG, ink: INK, soft: SOFT, colors: { down: PURPLE, drag: RED, drive: PURPLE, weight: SOFT, tyre: SOFT, sum: INK } };
+export const PAPER: Look = { bg: BG, ink: INK, soft: SOFT, colors: { down: PURPLE, drag: RED, drive: PURPLE, weight: INK, tyre: INK, sum: INK } };
 export const CAMS: Record<string, [View, string][]> = {
   tunnel: [["front", "Front"], ["rear", "Rear"], ["frontWing", "Front wing"], ["rearWing", "Rear wing"], ["side", "Side"], ["under", "Under"], ["top", "Top"]],
   ride: [["side", "Side"], ["front", "Front"], ["rear", "Rear"], ["top", "Top"]],

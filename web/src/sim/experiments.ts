@@ -146,7 +146,7 @@ const corner: Experiment = {
 
 /* ---------- 5. following ---------- */
 /** Which published loss of downforce applies behind this car. */
-export const rules = (key: string): Rules => (key === "2021" || key === "f2004" ? "2021" : "2022");
+export const rules = (key: string): Rules => (key === "f2004" ? "2021" : "2022");
 const follow: Experiment = {
   id: "follow", name: "Following", vars: ["gap", "radius", "length", "openAt"], x: "gap", y: "endGap", twin: "solid", wings: "Movable wings",
   metrics: [{ k: "loss", label: "Downforce lost in the corner", unit: "%", dp: 0, good: -1 }, { k: "vc", label: "Corner speed behind", unit: "km/h", dp: 1, good: 1 }, { k: "tow", label: "Drag saved at this gap", unit: "%", dp: 0, good: 1 }, { k: "startGap", label: "Gap at the start of the straight", unit: "m", dp: 1, good: -1 }, { k: "endGap", label: "Gap at the end", unit: "m", dp: 1, good: -1 }, { k: "dv", label: "Closing speed at the end", unit: "km/h", dp: 1, good: 1 }, { k: "pass", label: "Draws level after", unit: "m", dp: 0, good: -1, none: "never" }],

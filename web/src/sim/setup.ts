@@ -6,7 +6,7 @@ export interface Setup {
   speed: number; radius: number; gap: number; length: number; v0: number; openAt: number; track: number;
 }
 export const DEFAULT: Setup = {
-  car: "2022", height: 50, rake: 30, ff: 0, rf: 0, wing: "fixed", mass: 800, power: 740, mu: 1.75, stiff: 1, damp: 1, corr: 1,
+  car: "w17", height: 50, rake: 30, ff: 0, rf: 0, wing: "fixed", mass: 768, power: 740, mu: 1.75, stiff: 1, damp: 1, corr: 1,
   speed: 250, radius: 80, gap: 15, length: 1000, v0: 120, openAt: 150, track: 0,
 };
 export type NumKey = { [K in keyof Setup]: Setup[K] extends number ? K : never }[keyof Setup];

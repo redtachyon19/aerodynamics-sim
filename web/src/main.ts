@@ -8,12 +8,13 @@ import type { View } from "./scene";
 import { G, RHO } from "./model/constants";
 import { EXPERIMENTS } from "./sim/experiments";
 import { tex } from "./sim/math";
+import { DEFAULT } from "./sim/setup";
 import { LAW } from "./sim/theory";
 import { equations, fail, graph, results, setupPanel, theory, trust } from "./ui";
 
 const css = (n: string) => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
 async function main() {
-  await Promise.all([listCars(), need("2022")]);
+  await Promise.all([listCars(), need(DEFAULT.car)]);
   const lab = new Lab(), fig = new Figure(lab, $("#fig")), eq = equations(lab, $("#eq"), fig), panel = setupPanel(lab, $("#setup"), $("#go")), C = PAPER.colors;
   const paint = { color: (k: Curve["kind"]) => (k === "main" ? css("--ink") : k === "ref" ? css("--soft") : C[k]), ink: css("--ink"), soft: css("--soft"), grid: css("--grid"), bg: css("--bg"), size: 14 };
   const table = results(lab, $("#results"), paint), words = theory(lab, $("#theory")); trust($("#trust"));
@@ -33,6 +34,7 @@ async function main() {
   $("#skin").addEventListener("click", (e) => { const s = (e.target as HTMLElement).closest<HTMLElement>("button")?.dataset.s; if (s) { fig.pressure = s === "cp"; marks(); } });
   $("#rate").addEventListener("click", (e) => { const r = (e.target as HTMLElement).closest<HTMLElement>("button")?.dataset.r; if (r) { lab.rate = +r; marks(); } });
   for (const k of ["air", "arrows", "twin"] as const) $<HTMLInputElement>(`#t-${k}`).addEventListener("change", (e) => { fig[k] = (e.target as HTMLInputElement).checked; });
+  document.addEventListener("fullscreenchange", () => { const b = $("#full"); b.title = document.fullscreenElement ? "Exit full screen" : "Full screen"; b.setAttribute("aria-label", b.title); });
   $("#full").addEventListener("click", () => { if (document.fullscreenElement) void document.exitFullscreen(); else $("#fig").requestFullscreen().catch(fail); });
   const lo = CP_STOPS[0][0], hi = CP_STOPS[CP_STOPS.length - 1][0]; $("#legend i").style.background = `linear-gradient(90deg,${CP_STOPS.map(([v, c]) => `${c} ${((v - lo) / (hi - lo)) * 100}%`).join(",")})`;
 

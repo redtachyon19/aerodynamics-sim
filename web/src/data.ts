@@ -1,6 +1,6 @@
 import type { AeroTable, Axle } from "./vehicle";
 
-export interface MeshGroup { tag: number; material: string; start: number; count: number; side: number }
+export interface MeshGroup { tag: number; material: string; start: number; count: number; side: number; still?: boolean }
 export interface Run {
   i: number; j: number; hf: number; hr: number; CzS: number; CzS_err: number; CzS_front: number; CzS_rear: number; CxS: number;
   CzS_tag: number[]; CxS_tag: number[]; lines: number[]; slab: number[];
@@ -15,7 +15,7 @@ export interface CarInfo {
   map: { nx: number; ny: number; x0: number; x1: number; y1: number };
   onset: { kind: string; speed: number | null; frequency: number | null };
   /* only on cars made from a downloaded model */
-  materials?: Material[]; tyre_rr?: number; kind?: "f1" | "gt" | "road"; wings?: { front: boolean; rear: boolean };
+  materials?: Material[]; tyre_rr?: number; hubs?: { tag: number; side: number; c: [number, number, number]; axis: [number, number, number] }[]; kind?: "f1" | "gt" | "road"; wings?: { front: boolean; rear: boolean };
   spec?: { height: number; rake: number; mass: number; power: number; mu: number };   // starting setup
   tall?: number; tail?: number; rear_wing_x?: number;                                 // m: roof, rearmost point, wing behind the rear axle
 }
